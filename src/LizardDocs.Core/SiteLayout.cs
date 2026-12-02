@@ -18,6 +18,7 @@ internal static class SiteLayout
         var document = new HtmlParser().ParseDocument(body);
         var headings = document.QuerySelectorAll("h2[id], h3[id]");
         bool home = source == "index.md";
+        bool hallmark = config.Template == "hallmark";
         var output = new StringBuilder($"<!doctype html><html lang=\"{E(config.Language)}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"generator\" content=\"LizardDocs\">");
         output.Append(SiteMetadata.Head(config, source, title, document));
         output.Append(SiteEnhancements.Head(config, htmlPath));
@@ -31,7 +32,7 @@ internal static class SiteLayout
                 output.Append($"<a href=\"{Url(SitePaths.Html(target))}\"{(source is not null && Contains(item) ? " class=\"is-active\"" : "")}>{E(item.Title)}</a>");
         output.Append("</nav>");
         if (config.ThemeSwitcher) output.Append("<button class=\"theme-switcher\" type=\"button\" aria-label=\"Colour theme: system. Change colour theme\" title=\"Colour theme: system\" hidden><span aria-hidden=\"true\">◐</span></button>");
-        if (config.RepositoryUrl.Length > 0) output.Append($"<a class=\"site-repository\" href=\"{E(config.RepositoryUrl)}\">{E(config.RepositoryLabel)} <span aria-hidden=\"true\">↗</span></a>");
+        if (config.RepositoryUrl.Length > 0) output.Append($"<a class=\"site-repository\" href=\"{E(config.RepositoryUrl)}\">{E(config.RepositoryLabel)}{(hallmark ? "" : " <span aria-hidden=\"true\">↗</span>")}</a>");
         output.Append("</div></header>");
 
         string Navigation(IEnumerable<NavigationItem> items)
@@ -80,21 +81,21 @@ internal static class SiteLayout
             var cards = document.CreateElement("section"); cards.ClassName = "site-start-grid"; cards.SetAttribute("aria-label", "Documentation paths");
             var number = 0;
             foreach (var card in config.HomeCards)
-                cards.InnerHtml += $"<a href=\"{Url(SitePaths.Html(card.Page))}\"><span class=\"start-number\">{++number:00}</span><strong>{E(card.Title)}<span aria-hidden=\"true\">↗</span></strong><span>{E(card.Description)}</span></a>";
+                cards.InnerHtml += $"<a href=\"{Url(SitePaths.Html(card.Page))}\"><span class=\"start-number\">{++number:00}</span><strong>{E(card.Title)}{(hallmark ? "" : "<span aria-hidden=\"true\">↗</span>")}</strong><span>{E(card.Description)}</span></a>";
             document.Body!.InsertBefore(cards, document.Body.Children.FirstOrDefault(child => child.LocalName == "h2"));
         }
         output.Append($"<article{(home ? " class=\"site-home\"" : "")}>{document.Body!.InnerHtml}</article>");
         var index = Array.FindIndex(pages, page => page.Source == source);
         output.Append("<nav class=\"chapter-links\" aria-label=\"Adjacent pages\">");
-        if (index > 0) output.Append($"<a rel=\"prev\" href=\"{Url(SitePaths.Html(pages[index - 1].Source!))}\"><span>Previous</span><strong>← {E(pages[index - 1].Title)}</strong></a>");
-        if (index >= 0 && index + 1 < pages.Length) output.Append($"<a rel=\"next\" href=\"{Url(SitePaths.Html(pages[index + 1].Source!))}\"><span>Next</span><strong>{E(pages[index + 1].Title)} →</strong></a>");
-        output.Append($"</nav><footer class=\"page-footer\"><span>{E(config.Title)}{(config.Tagline.Length > 0 ? " · " + E(config.Tagline) : "")}</span>");
+        if (index > 0) output.Append($"<a rel=\"prev\" href=\"{Url(SitePaths.Html(pages[index - 1].Source!))}\"><span>Previous</span><strong>{(hallmark ? "" : "← ")}{E(pages[index - 1].Title)}</strong></a>");
+        if (index >= 0 && index + 1 < pages.Length) output.Append($"<a rel=\"next\" href=\"{Url(SitePaths.Html(pages[index + 1].Source!))}\"><span>Next</span><strong>{E(pages[index + 1].Title)}{(hallmark ? "" : " →")}</strong></a>");
+        output.Append($"</nav><footer class=\"page-footer\"><span>{E(config.Title)}{(config.Tagline.Length > 0 ? (hallmark ? " — " : " · ") + E(config.Tagline) : "")}</span>");
         if (config.ShowSourceLink && source is not null && config.RepositoryUrl.Length > 0 && config.EditUri.Length > 0)
         {
             var viewPath = config.EditUri.StartsWith("edit/", StringComparison.Ordinal) ? "blob/" + config.EditUri[5..] : config.EditUri;
             SitePaths.ValidateRelative(viewPath.TrimEnd('/'));
             var link = config.RepositoryUrl.TrimEnd('/') + "/" + viewPath.Trim('/') + "/" + string.Join('/', source.Split('/').Select(Uri.EscapeDataString));
-            output.Append($"<a data-source-link href=\"{E(link)}\">View Markdown ↗</a>");
+            output.Append($"<a data-source-link href=\"{E(link)}\">View Markdown{(hallmark ? "" : " ↗")}</a>");
         }
         output.Append("</footer></main>");
         if (headings.Length > 0) output.Append($"<aside class=\"site-toc\"><p>On this page</p>{Toc("On this page")}</aside>");

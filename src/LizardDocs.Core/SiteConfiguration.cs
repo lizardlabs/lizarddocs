@@ -10,6 +10,7 @@ public sealed record CookieConsentOptions(bool Enabled, string PrivacyUrl, strin
 public sealed record SiteConfiguration(string Title, string Description, string Output, IReadOnlyList<NavigationItem> Navigation,
     IReadOnlyList<string> Styles, IReadOnlyList<string> Scripts, string RepositoryUrl, string EditUri)
 {
+    public string Template { get; init; } = "classic";
     public string SiteUrl { get; init; } = "";
     public string SourceDirectory { get; init; } = "docs";
     public string BrandMark { get; init; } = "";
@@ -69,7 +70,11 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         }
         var docsDirectory = Scalar("docs_dir", "docs"); SitePaths.ValidateRelative(docsDirectory);
         if (!mapping.Children.TryGetValue(new YamlScalarNode("nav"), out var navigation)) throw new InvalidDataException("Missing navigation");
-        var styles = new[] { ThemeAssets.DirectoryName + "/code.css", ThemeAssets.DirectoryName + "/site.css" }.Concat(List("extra_css")).Distinct().ToArray();
+        var template = mapping.Children.TryGetValue(new YamlScalarNode("template"), out var templateNode)
+            ? templateNode is YamlScalarNode { Value: { } name } ? name.Trim().ToLowerInvariant()
+                : throw new InvalidDataException("template must be a scalar")
+            : "classic";
+        var styles = ThemeAssets.StylesFor(template).Concat(List("extra_css")).Distinct().ToArray();
         var scripts = List("extra_javascript").Concat(new[] { ThemeAssets.DirectoryName + "/site.js", ThemeAssets.DirectoryName + "/search.js" }).Distinct().ToArray();
         foreach (var asset in styles.Concat(scripts)) SitePaths.ValidateRelative(asset);
         var repository = Scalar("repo_url", "");
@@ -90,7 +95,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
                 footer.Add(new(label, link.AbsoluteUri));
             }
         }
-        var color = Scalar("theme_color", "#0f766e");
+        var color = Scalar("theme_color", template == "hallmark" ? "#284b8c" : "#0f766e");
         if (!System.Text.RegularExpressions.Regex.IsMatch(color, @"\A#[0-9a-fA-F]{6}\z")) throw new InvalidDataException("theme_color must be #RRGGBB");
         var logo = Scalar("logo", "");
         var favicon = Scalar("favicon", "");
@@ -139,7 +144,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         if (string.IsNullOrWhiteSpace(title)) throw new InvalidDataException("site_name must not be empty");
         return new(title, Scalar("site_description", ""), Scalar("site_dir", "site"), ParseNavigation(navigation), styles, scripts, repository, Scalar("edit_uri", ""))
         {
-            SiteUrl = SiteMetadata.NormalizeUrl(Scalar("site_url", "")), FooterLinks = footer, SourceDirectory = docsDirectory,
+            Template = template, SiteUrl = SiteMetadata.NormalizeUrl(Scalar("site_url", "")), FooterLinks = footer, SourceDirectory = docsDirectory,
             BrandMark = Scalar("brand_mark", title[..1]), BrandLabel = Scalar("brand_label", "Docs"), Tagline = Scalar("tagline", ""),
             SidebarNote = Scalar("sidebar_note", ""), Logo = logo, ThemeColor = color, RepositoryLabel = Scalar("repository_label", "Repository"),
             Language = Scalar("language", "en"), HomeCards = cards, LegacyMarker = legacyMarker, LegacyGenerator = legacyGenerator,

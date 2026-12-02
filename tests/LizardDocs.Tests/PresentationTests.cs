@@ -15,6 +15,33 @@ internal static class PresentationTests
         }
         var project = Path.Combine(temporary, "presentation"); SiteInitializer.Create(project, "Presentation");
         var config = Path.Combine(project, "lizarddocs.yml"); var baseline = File.ReadAllText(config);
+        test("templates are opt-in, validate their name and preserve page routes and search", () => {
+            File.WriteAllText(config, baseline);
+            Assert(SiteConfiguration.Load(project).Template == "classic");
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+            var output = Path.Combine(project, "site");
+            var parser = new HtmlParser();
+            var classic = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+            var search = File.ReadAllText(Path.Combine(output, "search/search_index.json"));
+            Assert(classic.QuerySelector("link[href$='/site.css']") is not null);
+            Assert(classic.QuerySelector("link[href$='/hallmark.css']") is null);
+            File.WriteAllText(config, baseline + "\ntemplate: hallmark\n");
+            Assert(SiteConfiguration.Load(project).Template == "hallmark");
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+            Assert(SiteChecks.Check(output).Errors.Count == 0);
+            var page = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+            Assert(page.QuerySelector("link[href$='/hallmark.css']") is not null);
+            Assert(page.QuerySelector("link[href$='/site.css']") is null);
+            Assert(page.QuerySelector("article")!.TextContent == classic.QuerySelector("article")!.TextContent);
+            var nested = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
+            Assert(nested.QuerySelector("link[href='../assets/lizarddocs/hallmark.css']") is not null);
+            Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
+            File.WriteAllText(config, baseline + "\ntemplate: unknown\n");
+            try { SiteConfiguration.Load(project); throw new Exception("Unknown template accepted"); }
+            catch (InvalidDataException) { }
+            File.WriteAllText(config, baseline);
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+        });
         test("external navigation and Markdown footer are independently configurable on every page", () => {
             File.WriteAllText(config, baseline + "\nsite_url: https://example.org/manual/\nexternal_links_new_tab: true\nshow_source_link: false\nrepo_url: https://github.com/example/docs\nedit_uri: edit/main/docs/\nfooter_links:\n  - Company: https://company.test/\n");
             File.AppendAllText(Path.Combine(project, "docs/index.md"), "\n[External](https://other.test/docs)\n[Same site](https://example.org/manual/guide/getting-started.html)\n[Protocol relative](//other.test/docs)\n[Email](mailto:hello@example.org)\n<a href='https://other.test/raw' rel='nofollow'>Raw link</a>\n");

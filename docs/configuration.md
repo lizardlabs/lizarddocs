@@ -25,6 +25,19 @@ Only site_name and nav are required. docs_dir defaults to docs and site_dir to s
 
 `favicon` is an optional path relative to the Markdown source directory; SVG works without an image build step. The small header theme button cycles system, light and dark, remembering the choice locally. System is the default; without JavaScript the CSS still follows the operating system. Set `theme_switcher: false` to hide the control. Code colours use distinct Visual Studio-style blue keywords, red strings and green comments in light mode, with corresponding brighter dark-mode colours.
 
+## Static HTML templates
+
+Choose a template in the project YAML:
+
+```yaml
+template: hallmark
+```
+
+- `classic` (default): the original documentation layout and styling.
+- `hallmark`: an editorial, Specimen-inspired reference manual with ruled index rows, serif headings, warm paper and a matching dark mode. All fonts are local system fonts.
+
+Both templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template.
+
 ## Navigation and home cards
 
 ```yaml
