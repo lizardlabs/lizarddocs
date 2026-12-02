@@ -51,8 +51,8 @@ try
         File.WriteAllText(Path.Combine(other, "manual/assets/custom.css"), "article { max-width: 70ch; }");
         var configPath = Path.Combine(other, "lizarddocs.yml");
         File.WriteAllText(configPath, File.ReadAllText(configPath).Replace("docs_dir: docs", "docs_dir: manual").Replace("brand_label: Docs", "brand_label: Notebook") + "brand_mark: RN\nlogo: assets/logo.svg\nsite_url: https://example.org/research/\nrepo_url: https://github.com/example/research\nedit_uri: edit/main/manual/\nfooter_links:\n  - Organisation: https://example.org/\nextra_css:\n  - assets/custom.css\nhome_cards:\n  - title: Explore\n    description: The analysis guide\n    page: guide/getting-started.md\n");
-        // Replace, rather than duplicate, the initial theme key.
-        File.WriteAllText(configPath, File.ReadAllText(configPath).Replace("#0f766e", "#6d3ca0"));
+        // Set an explicit project accent.
+        File.WriteAllText(configPath, File.ReadAllText(configPath) + "\ntheme_color: '#6d3ca0'\n");
         File.AppendAllText(Path.Combine(other, "manual/index.md"), "\n![Logo](assets/logo.svg)\n");
         Pass(SiteBuilder.Build(other));
         var page = new HtmlParser().ParseDocument(File.ReadAllText(Path.Combine(other, "site/index.html")));

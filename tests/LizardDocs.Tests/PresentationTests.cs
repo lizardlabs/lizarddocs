@@ -38,9 +38,10 @@ internal static class PresentationTests
             Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
             foreach (var skin in new[] { "cobalt", "terminal", "almanac" })
             {
-                File.WriteAllText(config, baseline + "\\ntemplate: " + skin + "\\n");
+                File.WriteAllText(config, baseline + "\ntemplate: " + skin + "\n");
                 var selected = SiteConfiguration.Load(project);
                 Assert(selected.Template == skin);
+                Assert(selected.ThemeColor == ThemeAssets.DefaultAccent(skin));
                 Assert(ThemeAssets.Templates.Contains(skin));
                 Assert(selected.Styles.SequenceEqual(ThemeAssets.StylesFor(skin)));
                 Assert(SiteBuilder.Build(project).Errors.Count == 0);
@@ -54,7 +55,7 @@ internal static class PresentationTests
                 var child = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
                 Assert(child.QuerySelector("link[href='../assets/lizarddocs/" + skin + ".css']") is not null);
             }
-            File.WriteAllText(config, baseline + "\\ntemplate: unknown\\n");
+            File.WriteAllText(config, baseline + "\ntemplate: unknown\n");
             try { SiteConfiguration.Load(project); throw new Exception("Unknown template accepted"); }
             catch (InvalidDataException) { }
             File.WriteAllText(config, baseline);

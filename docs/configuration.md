@@ -40,7 +40,7 @@ template: hallmark
 - `terminal`: green monochrome, monospaced type and restrained rules for CLI and infrastructure documentation; dark mode is its signature look.
 - `almanac`: slate stock, a pale reading sheet, sans-serif headings and serif prose for specifications and manuals.
 
-All five templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent.
+All five templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
 
 ## Navigation and home cards
 
