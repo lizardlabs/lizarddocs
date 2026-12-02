@@ -8,7 +8,7 @@ This policy describes cookies and browser storage used by the documentation webs
 
 ## Necessary storage and preferences
 
-The website can remember your display theme in browser local storage. When the cookie notice is enabled, a consent cookie stores your choice. The cookie-consent library is delivered by cdnjs, which receives technical request information when your browser loads the library.
+The built-in theme control stores your display preference in local storage under `lizarddocs-theme`. This value persists until changed or cleared. When the cookie notice is enabled, `cookieconsent_status` records your choice, with a default lifetime of 365 days. Browser controls may shorten that lifetime. The cookie-consent library is delivered by cdnjs, which receives technical request information when your browser loads the library.
 
 ## Optional analytics
 
