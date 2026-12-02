@@ -44,7 +44,13 @@ template: hallmark
 - `blueprint`: whiteprint/cyanotype-inspired technical drawings, blue monochrome and square keylines for engineering references.
 - `grid`: Swiss-inspired bold typography, ultramarine fields and red selection markers for modular documentation.
 
-All eight templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
+- `vantage`: blue-black steel, lime accents, fine frames and lightweight headings.
+- `lumen`: violet-black and brass at night, indigo on bone by day, with serif display typography.
+- `dusk`: muted slate and periwinkle, calm typography and softly rounded reading surfaces.
+- `studio`: cool proof paper, cadmium-orange details and editorial headings.
+- `brutal`: high-contrast ink, heavy rules and a yellow accent, with bold headings.
+
+All thirteen templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
 
 ## Navigation and home cards
 
