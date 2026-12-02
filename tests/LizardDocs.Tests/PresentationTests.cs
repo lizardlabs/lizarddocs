@@ -36,7 +36,25 @@ internal static class PresentationTests
             var nested = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
             Assert(nested.QuerySelector("link[href='../assets/lizarddocs/hallmark.css']") is not null);
             Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
-            File.WriteAllText(config, baseline + "\ntemplate: unknown\n");
+            foreach (var skin in new[] { "cobalt", "terminal", "almanac" })
+            {
+                File.WriteAllText(config, baseline + "\\ntemplate: " + skin + "\\n");
+                var selected = SiteConfiguration.Load(project);
+                Assert(selected.Template == skin);
+                Assert(ThemeAssets.Templates.Contains(skin));
+                Assert(selected.Styles.SequenceEqual(ThemeAssets.StylesFor(skin)));
+                Assert(SiteBuilder.Build(project).Errors.Count == 0);
+                Assert(SiteChecks.Check(output).Errors.Count == 0);
+                var rendered = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+                var styles = rendered.QuerySelectorAll("link[rel='stylesheet']").Select(node => node.GetAttribute("href")).ToArray();
+                Assert(styles.SequenceEqual(new[] { "assets/lizarddocs/hallmark.css", "assets/lizarddocs/" + skin + ".css" }));
+                Assert(rendered.QuerySelector("article")!.TextContent == classic.QuerySelector("article")!.TextContent);
+                Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
+                Assert(File.ReadAllText(Path.Combine(output, "assets/lizarddocs", skin + ".css")) == ThemeAssets.Read(skin + ".css"));
+                var child = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
+                Assert(child.QuerySelector("link[href='../assets/lizarddocs/" + skin + ".css']") is not null);
+            }
+            File.WriteAllText(config, baseline + "\\ntemplate: unknown\\n");
             try { SiteConfiguration.Load(project); throw new Exception("Unknown template accepted"); }
             catch (InvalidDataException) { }
             File.WriteAllText(config, baseline);

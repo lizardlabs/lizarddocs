@@ -18,7 +18,7 @@ internal static class SiteLayout
         var document = new HtmlParser().ParseDocument(body);
         var headings = document.QuerySelectorAll("h2[id], h3[id]");
         bool home = source == "index.md";
-        bool hallmark = config.Template == "hallmark";
+        bool hallmark = config.Template != "classic";
         var output = new StringBuilder($"<!doctype html><html lang=\"{E(config.Language)}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"generator\" content=\"LizardDocs\">");
         output.Append(SiteMetadata.Head(config, source, title, document));
         output.Append(SiteEnhancements.Head(config, htmlPath));

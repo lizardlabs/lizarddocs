@@ -95,7 +95,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
                 footer.Add(new(label, link.AbsoluteUri));
             }
         }
-        var color = Scalar("theme_color", template == "hallmark" ? "#284b8c" : "#0f766e");
+        var color = Scalar("theme_color", ThemeAssets.DefaultAccent(template));
         if (!System.Text.RegularExpressions.Regex.IsMatch(color, @"\A#[0-9a-fA-F]{6}\z")) throw new InvalidDataException("theme_color must be #RRGGBB");
         var logo = Scalar("logo", "");
         var favicon = Scalar("favicon", "");
