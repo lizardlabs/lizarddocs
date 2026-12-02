@@ -15,8 +15,8 @@ internal static class SiteEnhancements
         if (config.ThemeSwitcher) head.Append($"<script src=\"{Url(ThemeAssets.DirectoryName + "/theme.js")}\"></script>");
         if (config.CookieConsent.Enabled)
         {
-            head.Append("<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.css\">");
-            head.Append("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.js\" defer></script>");
+            head.Append("<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.css\" integrity=\"sha256-RWqxpxUH7ZGrrhTJ0I+v+zc6e8cRpm5ENBt7i3u3KrQ=\" crossorigin=\"anonymous\" referrerpolicy=\"no-referrer\">");
+            head.Append("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.js\" integrity=\"sha256-r0xmg4FKpSfK9TvePQIeaq/gCDO0Xy3q0EPIfteGRnQ=\" crossorigin=\"anonymous\" referrerpolicy=\"no-referrer\" defer></script>");
             var policy = config.CookieConsent.PrivacyUrl;
             if (policy.Length == 0)
                 policy = SitePaths.RelativeUrl(htmlPath, SitePaths.Html(config.LegalPages.Single(page => page.Title == "Cookies Policy").Source!));

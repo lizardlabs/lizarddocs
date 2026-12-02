@@ -138,7 +138,8 @@ internal static class PresentationTests
                 var page = new HtmlParser().ParseDocument(File.ReadAllText(file));
                 Assert(page.QuerySelector("link[rel='icon']") is not null);
                 Assert(page.QuerySelector("head script[src$='cookieconsent.min.js'][defer]") is not null);
-                Assert(page.QuerySelector("head link[href$='cookieconsent.min.css']") is not null);
+                Assert(page.QuerySelector("head link[href$='cookieconsent.min.css'][integrity][crossorigin='anonymous']") is not null);
+                Assert(page.QuerySelector("head script[src$='cookieconsent.min.js'][integrity][crossorigin='anonymous']") is not null);
                 Assert(page.QuerySelector("head script[src$='theme.js']:not([defer])") is not null);
                 Assert(page.QuerySelector(".theme-switcher[hidden]") is not null);
                 var settings = JsonDocument.Parse(page.GetElementById("lizarddocs-integrations")!.TextContent).RootElement;
