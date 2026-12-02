@@ -3,7 +3,7 @@ namespace LizardDocs;
 public static class ThemeAssets
 {
     public const string DirectoryName = "assets/lizarddocs";
-    public static IReadOnlyList<string> Files { get; } = new[] { "site.css", "hallmark.css", "cobalt.css", "terminal.css", "almanac.css", "console.css", "blueprint.css", "grid.css", "vantage.css", "lumen.css", "dusk.css", "studio.css", "brutal.css", "ink.css", "midnight.css", "coral.css", "code.css", "site.js", "search.js", "theme.js", "integrations.js" };
+    public static IReadOnlyList<string> Files { get; } = new[] { "site.css", "hallmark.css", "cobalt.css", "terminal.css", "almanac.css", "console.css", "blueprint.css", "grid.css", "vantage.css", "lumen.css", "dusk.css", "studio.css", "brutal.css", "ink.css", "midnight.css", "coral.css", "sage.css", "harbor.css", "slate.css", "walnut.css", "orchid.css", "code.css", "site.js", "search.js", "theme.js", "integrations.js" };
     private static readonly IReadOnlyDictionary<string, string> Accents = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["classic"] = "#0f766e",
@@ -21,7 +21,12 @@ public static class ThemeAssets
         ["brutal"] = "#565c08",
         ["ink"] = "#08756f",
         ["midnight"] = "#226493",
-        ["coral"] = "#a8493f"
+        ["coral"] = "#a8493f",
+        ["sage"] = "#286243",
+        ["harbor"] = "#235b87",
+        ["slate"] = "#414f60",
+        ["walnut"] = "#79502e",
+        ["orchid"] = "#634497"
     };
     public static IReadOnlyList<string> Templates { get; } = Array.AsReadOnly(Accents.Keys.ToArray());
     public static string DefaultAccent(string template) => Accents.TryGetValue(template, out var color) ? color

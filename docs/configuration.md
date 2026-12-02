@@ -54,7 +54,13 @@ template: hallmark
 - `midnight`: midnight-blue and azure with lightweight display typography and square surfaces.
 - `coral`: warm grey and muted coral, with straightforward product-documentation typography.
 
-All sixteen templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
+- `sage`: light sage-green stock, forest accents and soft guide panels.
+- `harbor`: pale harbor blue, darker nautical ink and technical cards.
+- `slate`: cool gray stock, graphite accents and compact enterprise styling.
+- `walnut`: warm brown stock, wood-toned ink, serif display type and ruled indexes.
+- `orchid`: lavender stock, violet accents and softly rounded technical cards.
+
+All twenty-one templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
 
 ## Navigation and home cards
 
