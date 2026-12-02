@@ -36,7 +36,7 @@ internal static class PresentationTests
             var nested = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
             Assert(nested.QuerySelector("link[href='../assets/lizarddocs/hallmark.css']") is not null);
             Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
-            foreach (var skin in new[] { "cobalt", "terminal", "almanac" })
+            foreach (var skin in ThemeAssets.Templates.Where(name => name is not ("classic" or "hallmark")))
             {
                 File.WriteAllText(config, baseline + "\ntemplate: " + skin + "\n");
                 var selected = SiteConfiguration.Load(project);
@@ -55,6 +55,7 @@ internal static class PresentationTests
                 var child = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
                 Assert(child.QuerySelector("link[href='../assets/lizarddocs/" + skin + ".css']") is not null);
             }
+            Assert(ThemeAssets.Templates.Count == 8);
             File.WriteAllText(config, baseline + "\ntemplate: unknown\n");
             try { SiteConfiguration.Load(project); throw new Exception("Unknown template accepted"); }
             catch (InvalidDataException) { }

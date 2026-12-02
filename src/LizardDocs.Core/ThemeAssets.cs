@@ -3,14 +3,17 @@ namespace LizardDocs;
 public static class ThemeAssets
 {
     public const string DirectoryName = "assets/lizarddocs";
-    public static IReadOnlyList<string> Files { get; } = new[] { "site.css", "hallmark.css", "cobalt.css", "terminal.css", "almanac.css", "code.css", "site.js", "search.js", "theme.js", "integrations.js" };
+    public static IReadOnlyList<string> Files { get; } = new[] { "site.css", "hallmark.css", "cobalt.css", "terminal.css", "almanac.css", "console.css", "blueprint.css", "grid.css", "code.css", "site.js", "search.js", "theme.js", "integrations.js" };
     private static readonly IReadOnlyDictionary<string, string> Accents = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["classic"] = "#0f766e",
         ["hallmark"] = "#284b8c",
         ["cobalt"] = "#2457ba",
         ["terminal"] = "#256637",
-        ["almanac"] = "#9a285a"
+        ["almanac"] = "#9a285a",
+        ["console"] = "#925b12",
+        ["blueprint"] = "#244b83",
+        ["grid"] = "#293dac"
     };
     public static IReadOnlyList<string> Templates { get; } = Array.AsReadOnly(Accents.Keys.ToArray());
     public static string DefaultAccent(string template) => Accents.TryGetValue(template, out var color) ? color
