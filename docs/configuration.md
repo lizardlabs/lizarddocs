@@ -25,6 +25,43 @@ Only site_name and nav are required. docs_dir defaults to docs and site_dir to s
 
 `favicon` is an optional path relative to the Markdown source directory; SVG works without an image build step. The small header theme button cycles system, light and dark, remembering the choice locally. System is the default; without JavaScript the CSS still follows the operating system. Set `theme_switcher: false` to hide the control. Code colours use distinct Visual Studio-style blue keywords, red strings and green comments in light mode, with corresponding brighter dark-mode colours.
 
+## Static HTML templates
+
+Choose a template in the project YAML:
+
+```yaml
+template: hallmark
+```
+
+- `classic` (default): the original documentation layout and styling.
+- `hallmark`: an editorial, Specimen-inspired reference manual with ruled index rows, serif headings, warm paper and a matching dark mode. All fonts are local system fonts.
+
+- `cobalt`: cool paper, blue technical chrome, graphite code and keycap controls for API and SDK documentation.
+- `terminal`: green monochrome, monospaced type and restrained rules for CLI and infrastructure documentation; dark mode is its signature look.
+- `almanac`: slate stock, a pale reading sheet, sans-serif headings and serif prose for specifications and manuals.
+
+- `console`: graphite and amber, instrument-style controls and calm typography for operations and developer tools.
+- `blueprint`: whiteprint/cyanotype-inspired technical drawings, blue monochrome and square keylines for engineering references.
+- `grid`: Swiss-inspired bold typography, ultramarine fields and red selection markers for modular documentation.
+
+- `vantage`: blue-black steel, lime accents, fine frames and lightweight headings.
+- `lumen`: violet-black and brass at night, indigo on bone by day, with serif display typography.
+- `dusk`: muted slate and periwinkle, calm typography and softly rounded reading surfaces.
+- `studio`: cool proof paper, cadmium-orange details and editorial headings.
+- `brutal`: high-contrast ink, heavy rules and a yellow accent, with bold headings.
+
+- `ink`: white stock, black typography, restrained teal and rounded controls.
+- `midnight`: midnight-blue and azure with lightweight display typography and square surfaces.
+- `coral`: warm grey and muted coral, with straightforward product-documentation typography.
+
+- `sage`: light sage-green stock, forest accents and soft guide panels.
+- `harbor`: pale harbor blue, darker nautical ink and technical cards.
+- `slate`: cool gray stock, graphite accents and compact enterprise styling.
+- `walnut`: warm brown stock, wood-toned ink, serif display type and ruled indexes.
+- `orchid`: lavender stock, violet accents and softly rounded technical cards.
+
+All twenty-one templates use the same Markdown renderer, navigation, anchors, offline search, syntax highlighting, theme switcher and integrations. The `theme_color` and `extra_css` settings remain available. Unknown template names are rejected. Rebuild to switch styles; no Markdown migration is needed. To compare without replacing existing output, run `lizarddocs build --root . --output site-preview` after selecting the template. All skins support system, light and dark modes and use only local assets. The Hallmark-inspired skins share the same HTML layout and differ by CSS. The configured `theme_color`, when supplied, overrides the light-mode accent. Omit this key to use each skin’s own default accent.
+
 ## Navigation and home cards
 
 ```yaml
@@ -76,7 +113,7 @@ cookie_consent:
 
 Both integrations are off by default. Enabling cookie consent adds Cookie Consent 3.0.3 CSS and JavaScript from cdnjs to each page's head, with the classic bottom-left notice and a control to revisit the choice. Its legal-policy link uses `privacy_url`. These are optional external assets; reading pages, navigation and search still work without them.
 
-Leave `google_analytics_id` empty to make no Google Analytics requests. To enable GA4, set a `G-…` measurement ID and enable cookie consent. The notice then offers allow/decline choices. The analytics script loads only after an explicit or previously saved allowance; a blocked consent library leaves analytics unloaded. Revoking the choice disables collection and updates consent. Advertising storage and personalisation remain denied. This integration records a visitor's choice; it does not supply privacy or legal-policy text.
+Leave `google_analytics_id` empty to make no Google Analytics requests. To enable GA4, set a `G-…` measurement ID and enable cookie consent. The notice then offers allow/decline choices. The analytics script loads only after an explicit or previously saved allowance; a blocked consent library leaves analytics unloaded. Revoking the choice disables collection and updates consent. Advertising storage and personalisation remain denied. This integration records a visitor's choice. Without analytics, the banner is informational; with GA4, analytics is opt-in. The pinned CDN files use SHA-256 Subresource Integrity calculated from the cdnjs upstream repository, anonymous CORS and no-referrer. The CDN receives a request when the banner is enabled even before analytics consent. You can omit `privacy_url` when a local cookies policy is configured. The link then resolves correctly on nested pages and offline HTML. Revocation disables subsequent analytics collection but is not a guarantee of deletion of all previously stored or transmitted data.
 
 ## Adopt trusted earlier generated output
 
@@ -86,3 +123,43 @@ legacy_generator: PreviousGenerator
 ```
 
 Use these only when intentionally migrating an output directory or ZIP that carries that exact ownership marker. They do not authorize replacing arbitrary directories. New builds always write the LizardDocs marker.
+
+
+## Optional public website metadata and policy pages
+
+```yaml
+site_url: https://docs.example.com/
+seo:
+  indexable: true
+  structured_data: true
+  author: Example Publisher
+  publisher: Example Publisher
+  locale: en_US
+  social_image: https://docs.example.com/assets/social-cover.png
+  social_image_alt: Product documentation
+  twitter_site: '@example'
+  google_verification: ''
+  bing_verification: ''
+  pages:
+    index.md:
+      title: Product documentation — guides and API reference
+      description: Learn to install, configure and use the product.
+    legal/privacy.md:
+      noindex: true
+legal_pages:
+  cookies: legal/cookies.md
+  disclaimer: legal/disclaimer.md
+  terms: legal/terms.md
+  privacy: legal/privacy.md
+cookie_consent:
+  enabled: true
+  popup_color: '#102144'
+  button_color: '#d86016'
+google_analytics_id: ''
+```
+
+Basic title, description and social metadata are always generated. The optional SEO mapping adds publication metadata, verification tags, social sharing images, and Schema.org WebSite/WebPage JSON-LD. Social images must already exist at their absolute HTTPS URL; the generator does not download them. Search engines decide what to display; keywords are deliberately not generated. Page overrides are keyed by published Markdown paths. A noindex page is removed from the sitemap; site-wide indexable: false also removes the sitemap and allows crawlers to read the noindex directives. This is not access control.
+
+Each legal page is a normal, author-maintained Markdown file in the documentation directory. List it once in legal_pages rather than nav: the generator publishes it, validates links, includes it in search, and adds a relative footer link on every page. The four entries are independent and optional. A local cookies page supplies the consent link when privacy_url is omitted. Existing absolute footer_links and external privacy_url are still supported.
+
+See the [public-site example](https://github.com/lizardlabs/lizarddocs/tree/feature/hallmark-template/examples/public-site) for complete draft content. Review the actual controller identity, contact information, hosting, log retention, analytics, vendors, international transfers, applicable law and product-specific license/purchase arrangements before enabling the pages on a production site. Draft examples are not a compliance guarantee and should never be published unchanged.

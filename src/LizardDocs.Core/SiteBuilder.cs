@@ -68,8 +68,14 @@ public static class SiteBuilder
             Write(stage, "404.html", Layout(config, pages, null, "Page not found", "404.html", "<h1>Page not found</h1><p>Choose a page from the navigation or search the documentation.</p>"));
             if (config.SiteUrl.Length > 0)
             {
-                Write(stage, "sitemap.xml", SiteMetadata.Sitemap(config));
-                Write(stage, "robots.txt", "User-agent: *\nAllow: /\n\nSitemap: " + new Uri(new Uri(config.SiteUrl), "sitemap.xml").AbsoluteUri + "\n");
+                // Allow crawlers to see noindex; robots.txt is not an access-control mechanism.
+                var robots = "User-agent: *\nAllow: /\n";
+                if (config.Seo.Indexable)
+                {
+                    Write(stage, "sitemap.xml", SiteMetadata.Sitemap(config));
+                    robots += "\nSitemap: " + new Uri(new Uri(config.SiteUrl), "sitemap.xml").AbsoluteUri + "\n";
+                }
+                Write(stage, "robots.txt", robots);
             }
             Write(stage, Marker, JsonSerializer.Serialize(new { generator = "LizardDocs", version = 1, pages = pages.Select(p => SitePaths.Html(p.Source!)) }));
             var result = SiteChecks.Check(stage);

@@ -15,6 +15,97 @@ internal static class PresentationTests
         }
         var project = Path.Combine(temporary, "presentation"); SiteInitializer.Create(project, "Presentation");
         var config = Path.Combine(project, "lizarddocs.yml"); var baseline = File.ReadAllText(config);
+        test("templates are opt-in, validate their name and preserve page routes and search", () => {
+            File.WriteAllText(config, baseline);
+            Assert(SiteConfiguration.Load(project).Template == "classic");
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+            var output = Path.Combine(project, "site");
+            var parser = new HtmlParser();
+            var classic = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+            var search = File.ReadAllText(Path.Combine(output, "search/search_index.json"));
+            Assert(classic.QuerySelector("link[href$='/site.css']") is not null);
+            Assert(classic.QuerySelector("link[href$='/hallmark.css']") is null);
+            File.WriteAllText(config, baseline + "\ntemplate: hallmark\n");
+            Assert(SiteConfiguration.Load(project).Template == "hallmark");
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+            Assert(SiteChecks.Check(output).Errors.Count == 0);
+            var page = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+            Assert(page.QuerySelector("link[href$='/hallmark.css']") is not null);
+            Assert(page.QuerySelector("link[href$='/site.css']") is null);
+            Assert(page.QuerySelector("article")!.TextContent == classic.QuerySelector("article")!.TextContent);
+            var nested = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
+            Assert(nested.QuerySelector("link[href='../assets/lizarddocs/hallmark.css']") is not null);
+            Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
+            foreach (var skin in ThemeAssets.Templates.Where(name => name is not ("classic" or "hallmark")))
+            {
+                File.WriteAllText(config, baseline + "\ntemplate: " + skin + "\n");
+                var selected = SiteConfiguration.Load(project);
+                Assert(selected.Template == skin);
+                Assert(selected.ThemeColor == ThemeAssets.DefaultAccent(skin));
+                Assert(ThemeAssets.Templates.Contains(skin));
+                Assert(selected.Styles.SequenceEqual(ThemeAssets.StylesFor(skin)));
+                Assert(SiteBuilder.Build(project).Errors.Count == 0);
+                Assert(SiteChecks.Check(output).Errors.Count == 0);
+                var rendered = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "index.html")));
+                var styles = rendered.QuerySelectorAll("link[rel='stylesheet']").Select(node => node.GetAttribute("href")).ToArray();
+                Assert(styles.SequenceEqual(new[] { "assets/lizarddocs/hallmark.css", "assets/lizarddocs/" + skin + ".css" }));
+                Assert(rendered.QuerySelector("article")!.TextContent == classic.QuerySelector("article")!.TextContent);
+                Assert(File.ReadAllText(Path.Combine(output, "search/search_index.json")) == search);
+                Assert(File.ReadAllText(Path.Combine(output, "assets/lizarddocs", skin + ".css")) == ThemeAssets.Read(skin + ".css"));
+                var child = parser.ParseDocument(File.ReadAllText(Path.Combine(output, "guide/getting-started.html")));
+                Assert(child.QuerySelector("link[href='../assets/lizarddocs/" + skin + ".css']") is not null);
+            }
+            Assert(ThemeAssets.Templates.Count == 21);
+            File.WriteAllText(config, baseline + "\ntemplate: unknown\n");
+            try { SiteConfiguration.Load(project); throw new Exception("Unknown template accepted"); }
+            catch (InvalidDataException) { }
+            File.WriteAllText(config, baseline);
+            Assert(SiteBuilder.Build(project).Errors.Count == 0);
+        });
+        test("optional public-site metadata and footer-only policies are portable and index-aware", () => {
+            var publicProject = Path.Combine(temporary, "public-site");
+            SiteInitializer.Create(publicProject, "Public docs");
+            var publicConfig = Path.Combine(publicProject, "lizarddocs.yml");
+            var initial = File.ReadAllText(publicConfig);
+            var legalDir = Path.Combine(publicProject, "docs/legal");
+            Directory.CreateDirectory(legalDir);
+            foreach (var name in new[] { "cookies", "privacy", "terms", "disclaimer" })
+                File.WriteAllText(Path.Combine(legalDir, name + ".md"), "# " + name + "\n\nPolicy content for this test.\n");
+            var options = "\nsite_url: https://example.org/docs/\nseo:\n  structured_data: true\n  publisher: 'A & B'\n  social_image: https://example.org/cover.png\n  social_image_alt: Documentation cover\n  google_verification: test-token\n  pages:\n    index.md:\n      title: 'Public docs & guide'\n      description: A unique description.\n    legal/privacy.md:\n      noindex: true\nlegal_pages:\n  cookies: legal/cookies.md\n  privacy: legal/privacy.md\n  terms: legal/terms.md\n  disclaimer: legal/disclaimer.md\ncookie_consent:\n  enabled: true\n";
+            File.WriteAllText(publicConfig, initial + options);
+            Assert(SiteBuilder.Build(publicProject).Errors.Count == 0);
+            var site = Path.Combine(publicProject, "site");
+            var parser = new HtmlParser();
+            var home = parser.ParseDocument(File.ReadAllText(Path.Combine(site, "index.html")));
+            Assert(home.Title == "Public docs & guide");
+            Assert(home.QuerySelector("meta[name='description']")?.GetAttribute("content") == "A unique description.");
+            Assert(home.QuerySelector("meta[property='og:image']")?.GetAttribute("content") == "https://example.org/cover.png");
+            Assert(home.QuerySelector("link[rel='canonical']")?.GetAttribute("href") == "https://example.org/docs/");
+            Assert(home.QuerySelector("script[type='application/ld+json']") is not null);
+            Assert(home.QuerySelector("meta[name='google-site-verification']") is not null);
+            Assert(home.QuerySelectorAll(".site-footer a").Length == 4);
+            Assert(home.QuerySelector(".site-navigation a[href='legal/privacy.html']") is null);
+            var child = parser.ParseDocument(File.ReadAllText(Path.Combine(site, "guide/getting-started.html")));
+            Assert(child.QuerySelector(".site-footer a[href='../legal/cookies.html']") is not null);
+            using var settings = JsonDocument.Parse(child.GetElementById("lizarddocs-integrations")!.TextContent);
+            Assert(settings.RootElement.GetProperty("privacyUrl").GetString() == "../legal/cookies.html");
+            var privacy = parser.ParseDocument(File.ReadAllText(Path.Combine(site, "legal/privacy.html")));
+            Assert(privacy.QuerySelector("meta[name='robots']")?.GetAttribute("content") == "noindex");
+            Assert(privacy.QuerySelector("script[type='application/ld+json']") is null);
+            Assert(!File.ReadAllText(Path.Combine(site, "sitemap.xml")).Contains("legal/privacy.html"));
+            Assert(File.ReadAllText(Path.Combine(site, "sitemap.xml")).Contains("legal/cookies.html"));
+            File.WriteAllText(publicConfig, initial + options.Replace("  structured_data: true", "  indexable: false\n  structured_data: true"));
+            Assert(SiteBuilder.Build(publicProject).Errors.Count == 0);
+            Assert(!File.Exists(Path.Combine(site, "sitemap.xml")));
+            Assert(!File.ReadAllText(Path.Combine(site, "robots.txt")).Contains("Sitemap:"));
+            Assert(parser.ParseDocument(File.ReadAllText(Path.Combine(site, "index.html"))).QuerySelector("meta[name='robots']")?.GetAttribute("content") == "noindex");
+            foreach (var invalid in new[] { "seo:\n  social_image: javascript:alert(1)", "seo:\n  indexable: maybe", "legal_pages:\n  cookies: ../secret.md", "legal_pages:\n  privacy: index.md", "seo:\n  pages:\n    missing.md:\n      title: Missing" })
+            {
+                File.WriteAllText(publicConfig, initial + "\n" + invalid + "\n");
+                try { SiteConfiguration.Load(publicProject); throw new Exception("Accepted invalid public-site setting"); }
+                catch (InvalidDataException) { }
+            }
+        });
         test("external navigation and Markdown footer are independently configurable on every page", () => {
             File.WriteAllText(config, baseline + "\nsite_url: https://example.org/manual/\nexternal_links_new_tab: true\nshow_source_link: false\nrepo_url: https://github.com/example/docs\nedit_uri: edit/main/docs/\nfooter_links:\n  - Company: https://company.test/\n");
             File.AppendAllText(Path.Combine(project, "docs/index.md"), "\n[External](https://other.test/docs)\n[Same site](https://example.org/manual/guide/getting-started.html)\n[Protocol relative](//other.test/docs)\n[Email](mailto:hello@example.org)\n<a href='https://other.test/raw' rel='nofollow'>Raw link</a>\n");
@@ -47,7 +138,8 @@ internal static class PresentationTests
                 var page = new HtmlParser().ParseDocument(File.ReadAllText(file));
                 Assert(page.QuerySelector("link[rel='icon']") is not null);
                 Assert(page.QuerySelector("head script[src$='cookieconsent.min.js'][defer]") is not null);
-                Assert(page.QuerySelector("head link[href$='cookieconsent.min.css']") is not null);
+                Assert(page.QuerySelector("head link[href$='cookieconsent.min.css'][integrity][crossorigin='anonymous']") is not null);
+                Assert(page.QuerySelector("head script[src$='cookieconsent.min.js'][integrity][crossorigin='anonymous']") is not null);
                 Assert(page.QuerySelector("head script[src$='theme.js']:not([defer])") is not null);
                 Assert(page.QuerySelector(".theme-switcher[hidden]") is not null);
                 var settings = JsonDocument.Parse(page.GetElementById("lizarddocs-integrations")!.TextContent).RootElement;

@@ -29,7 +29,7 @@
     host.cookieconsent.initialise({
       palette: { popup: { background: settings.popupColor }, button: { background: settings.buttonColor } },
       position: 'bottom-left', theme: 'classic', type: id ? 'opt-in' : 'info', revokable: true,
-      content: { href: settings.privacyUrl, ...(id ? { message: 'Optional analytics helps us understand how this documentation is used. You can accept or decline.', allow: 'Allow analytics', deny: 'Decline' } : {}) },
+      content: { href: settings.privacyUrl, ...(id ? { message: 'Optional analytics helps us understand how this documentation is used. You can accept or decline.', allow: 'Allow analytics', deny: 'Decline' } : { message: 'This site stores essential settings and preferences. See the cookies policy for details.', dismiss: 'Understood' }) },
       onInitialise(status) { analytics(status === 'allow'); },
       onStatusChange(status) { analytics(status === 'allow'); },
       onRevokeChoice() { analytics(false); },
