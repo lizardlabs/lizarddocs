@@ -30,6 +30,8 @@ public sealed record SiteConfiguration(string Title, string Description, string 
     public string GoogleAnalyticsId { get; init; } = "";
     public CookieConsentOptions CookieConsent { get; init; } = new(false, "", "#0f766e", "#102144");
     public IReadOnlyList<HomeCard> HomeCards { get; init; } = [];
+    public IReadOnlyList<NavigationItem> LegalPages { get; init; } = [];
+    public SeoOptions Seo { get; init; } = new();
     public string SourcePath(string root)
     {
         var source = Data.Resolve(Path.Combine(Data.Resolve(root), SourceDirectory));
@@ -44,7 +46,8 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         throw new InvalidDataException("Missing lizarddocs.yml (documentation.yml is also accepted)");
     }
     public IReadOnlyList<FooterLink> FooterLinks { get; init; } = [];
-    public IEnumerable<NavigationItem> Pages => Flatten(Navigation);
+    public IEnumerable<NavigationItem> DocumentationPages => Flatten(Navigation);
+    public IEnumerable<NavigationItem> Pages => DocumentationPages.Concat(LegalPages);
     private static IEnumerable<NavigationItem> Flatten(IEnumerable<NavigationItem> items)
     {
         foreach (var item in items)
@@ -103,6 +106,8 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         var analytics = Scalar("google_analytics_id", "");
         if (analytics.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(analytics, @"\AG-[A-Z0-9]+\z"))
             throw new InvalidDataException("google_analytics_id must be empty or a GA4 G- measurement ID");
+        var legal = PublicSiteOptions.LegalPages(mapping);
+        var seo = PublicSiteOptions.Seo(mapping);
         var consent = new CookieConsentOptions(false, "", "#0f766e", "#102144");
         if (mapping.Children.TryGetValue(new YamlScalarNode("cookie_consent"), out var consentNode))
         {
@@ -111,8 +116,8 @@ public sealed record SiteConfiguration(string Title, string Description, string 
                 : node is YamlScalarNode { Value: { } text } ? text : throw new InvalidDataException("Invalid cookie_consent field: " + name);
             if (!bool.TryParse(Field("enabled", "false"), out var enabled)) throw new InvalidDataException("cookie_consent.enabled must be true or false");
             var privacy = Field("privacy_url", "");
-            if ((enabled || privacy.Length > 0) && (!Uri.TryCreate(privacy, UriKind.Absolute, out var policy) || policy.Scheme is not ("http" or "https") || policy.UserInfo.Length > 0))
-                throw new InvalidDataException("cookie_consent.privacy_url must be an absolute HTTP(S) URL without credentials");
+            if ((privacy.Length > 0 || (enabled && !legal.Any(page => page.Title == "Cookies Policy"))) && (!Uri.TryCreate(privacy, UriKind.Absolute, out var policy) || policy.Scheme is not ("http" or "https") || policy.UserInfo.Length > 0))
+                throw new InvalidDataException("cookie_consent requires an absolute HTTP(S) privacy_url without credentials or a local cookies policy");
             var popup = Field("popup_color", "#0f766e"); var button = Field("button_color", "#102144");
             if (new[] { popup, button }.Any(value => !System.Text.RegularExpressions.Regex.IsMatch(value, @"\A#[0-9a-fA-F]{6}\z")))
                 throw new InvalidDataException("Cookie consent colours must be #RRGGBB");
@@ -142,14 +147,18 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         if (legacyMarker.Length > 0 && (Path.GetFileName(legacyMarker) != legacyMarker || legacyMarker.Contains('\\') || legacyMarker.Contains(':'))) throw new InvalidDataException("Legacy marker must be a filename");
         var title = Scalar("site_name");
         if (string.IsNullOrWhiteSpace(title)) throw new InvalidDataException("site_name must not be empty");
-        return new(title, Scalar("site_description", ""), Scalar("site_dir", "site"), ParseNavigation(navigation), styles, scripts, repository, Scalar("edit_uri", ""))
+        var nav = ParseNavigation(navigation);
+        var published = Flatten(nav).Concat(legal).Select(page => page.Source!).ToHashSet(StringComparer.Ordinal);
+        foreach (var source in seo.Pages.Keys)
+            if (!published.Contains(source)) throw new InvalidDataException("SEO override points to an unpublished page: " + source);
+        return new(title, Scalar("site_description", ""), Scalar("site_dir", "site"), nav, styles, scripts, repository, Scalar("edit_uri", ""))
         {
             Template = template, SiteUrl = SiteMetadata.NormalizeUrl(Scalar("site_url", "")), FooterLinks = footer, SourceDirectory = docsDirectory,
             BrandMark = Scalar("brand_mark", title[..1]), BrandLabel = Scalar("brand_label", "Docs"), Tagline = Scalar("tagline", ""),
             SidebarNote = Scalar("sidebar_note", ""), Logo = logo, ThemeColor = color, RepositoryLabel = Scalar("repository_label", "Repository"),
             Language = Scalar("language", "en"), HomeCards = cards, LegacyMarker = legacyMarker, LegacyGenerator = legacyGenerator,
             ExternalLinksNewTab = Boolean("external_links_new_tab", false), ShowSourceLink = Boolean("show_source_link", true),
-            ThemeSwitcher = Boolean("theme_switcher", true), Favicon = favicon, GoogleAnalyticsId = analytics, CookieConsent = consent
+            ThemeSwitcher = Boolean("theme_switcher", true), Favicon = favicon, GoogleAnalyticsId = analytics, CookieConsent = consent, LegalPages = legal, Seo = seo
         };
     }
     private static NavigationItem[] ParseNavigation(YamlNode node)

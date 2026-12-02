@@ -17,8 +17,11 @@ internal static class SiteEnhancements
         {
             head.Append("<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.css\">");
             head.Append("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/cookieconsent2/3.0.3/cookieconsent.min.js\" defer></script>");
+            var policy = config.CookieConsent.PrivacyUrl;
+            if (policy.Length == 0)
+                policy = SitePaths.RelativeUrl(htmlPath, SitePaths.Html(config.LegalPages.Single(page => page.Title == "Cookies Policy").Source!));
             var settings = JsonSerializer.Serialize(new { analyticsId = config.GoogleAnalyticsId, externalLinksNewTab = config.ExternalLinksNewTab,
-                privacyUrl = config.CookieConsent.PrivacyUrl, popupColor = config.CookieConsent.PopupColor, buttonColor = config.CookieConsent.ButtonColor });
+                privacyUrl = policy, popupColor = config.CookieConsent.PopupColor, buttonColor = config.CookieConsent.ButtonColor });
             head.Append($"<script id=\"lizarddocs-integrations\" type=\"application/json\">{settings}</script>");
             head.Append($"<script src=\"{Url(ThemeAssets.DirectoryName + "/integrations.js")}\" defer></script>");
         }

@@ -85,6 +85,7 @@ internal static class SiteLayout
             document.Body!.InsertBefore(cards, document.Body.Children.FirstOrDefault(child => child.LocalName == "h2"));
         }
         output.Append($"<article{(home ? " class=\"site-home\"" : "")}>{document.Body!.InnerHtml}</article>");
+        pages = config.DocumentationPages.ToArray();
         var index = Array.FindIndex(pages, page => page.Source == source);
         output.Append("<nav class=\"chapter-links\" aria-label=\"Adjacent pages\">");
         if (index > 0) output.Append($"<a rel=\"prev\" href=\"{Url(SitePaths.Html(pages[index - 1].Source!))}\"><span>Previous</span><strong>{(hallmark ? "" : "← ")}{E(pages[index - 1].Title)}</strong></a>");
@@ -100,11 +101,13 @@ internal static class SiteLayout
         output.Append("</footer></main>");
         if (headings.Length > 0) output.Append($"<aside class=\"site-toc\"><p>On this page</p>{Toc("On this page")}</aside>");
         output.Append("</div>");
-        if (config.FooterLinks.Count > 0)
+        if (config.FooterLinks.Count > 0 || config.LegalPages.Count > 0)
         {
             output.Append($"<footer class=\"site-footer\"><div class=\"site-footer-inner\"><span>{E(config.Title)}</span><nav aria-label=\"Related sites and policies\">");
             foreach (var link in config.FooterLinks)
                 output.Append($"<a href=\"{E(link.Url)}\">{E(link.Title)}</a>");
+            foreach (var page in config.LegalPages)
+                output.Append($"<a href=\"{Url(SitePaths.Html(page.Source!))}\">{E(page.Title)}</a>");
             output.Append("</nav></div></footer>");
         }
         foreach (var script in config.Scripts) output.Append($"<script src=\"{Url(script)}\" defer></script>");
