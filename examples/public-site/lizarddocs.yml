@@ -1,0 +1,22 @@
+site_name: Example documentation
+site_description: Product documentation and reference.
+template: cobalt
+site_url: https://docs.example.com/
+seo:
+  indexable: false
+  structured_data: true
+  publisher: Example Publisher
+  pages:
+    index.md:
+      title: Example documentation
+      description: Product documentation and reference.
+legal_pages:
+  cookies: legal/cookies.md
+  disclaimer: legal/disclaimer.md
+  terms: legal/terms.md
+  privacy: legal/privacy.md
+cookie_consent:
+  enabled: true
+google_analytics_id: ''
+nav:
+  - Overview: index.md
