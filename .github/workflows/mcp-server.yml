@@ -1,0 +1,65 @@
+name: MCP server validation
+on:
+  push:
+    branches: [feature/mcp-server]
+    paths:
+      - 'src/LizardDocs.Mcp/**'
+      - '.github/workflows/mcp-server.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.4xx'
+      - name: Build adapter
+        run: |
+          cd "$RUNNER_TEMP"
+          dotnet build "$GITHUB_WORKSPACE/src/LizardDocs.Mcp/LizardDocs.Mcp.csproj" -c Release
+      - name: Test stdio protocol and write permission
+        env:
+          MCP_DLL: ${{ github.workspace }}/src/LizardDocs.Mcp/bin/Release/net8.0/LizardDocs.Mcp.dll
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, tempfile, pathlib, select
+          with tempfile.TemporaryDirectory() as root:
+              cli = pathlib.Path(root) / "fake-cli"
+              cli.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+              cli.chmod(0o700)
+              (pathlib.Path(root) / "sample.ds").write_text("sample")
+              process = subprocess.Popen(["dotnet", os.environ["MCP_DLL"], root, str(cli)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+              def send(value):
+                  process.stdin.write((json.dumps(value) + "\n").encode())
+                  process.stdin.flush()
+              def request(i, method, params):
+                  send({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
+                  while True:
+                      assert select.select([process.stdout], [], [], 30)[0], "MCP response timed out"
+                      line = process.stdout.readline()
+                      assert line, "Server exited"
+                      value = json.loads(line)
+                      if value.get("id") == i:
+                          return value
+              try:
+                  init = request(1, "initialize", {"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}})
+                  assert "result" in init, init
+                  send({"jsonrpc":"2.0","method":"notifications/initialized"})
+                  tools = request(2, "tools/list", {})["result"]["tools"]
+                  assert {"lizarddocs_check", "lizarddocs_build"} <= {t["name"] for t in tools}, tools
+                  result = request(3, "tools/call", {"name":"lizarddocs_check","arguments":{}})
+                  assert not result["result"].get("isError", False), result
+                  output = json.loads(result["result"]["content"][0]["text"])
+                  assert output["exitCode"] == 0 and "check" in output["stdout"], output
+                  blocked = request(4, "tools/call", {"name":"lizarddocs_build","arguments":{}})
+                  assert "error" in blocked or blocked["result"].get("isError", False), blocked
+              finally:
+                  process.terminate()
+                  process.wait(timeout=10)
+          PY
