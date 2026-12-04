@@ -30,3 +30,13 @@ lizarddocs serve --root atlas-docs --port 8080
 ## Failure and output safety
 
 Success returns exit code 0; invalid input, validation failure or an I/O failure returns 1. Failed checks do not report a successful build. Failed source/output validation preserves previous generated output and ZIP files. Builds use staging directories and ZIP entries have deterministic timestamps.
+
+## .NET API reference (first version)
+
+Enable `GenerateDocumentationFile` in the target C# project and build it. Then run:
+
+```sh
+lizarddocs dotnet-api bin/Release/net10.0/MyLibrary.dll bin/Release/net10.0/MyLibrary.xml docs/api-reference.md
+```
+
+Add `API reference: api-reference.md` to the site navigation and build normally. The tool reads PE metadata without loading or executing the library or its dependencies. Public declared methods and constructors are matched to XML comments by documentation ID; missing summaries are explicit. Overloads have stable anchors, and local `cref` links resolve within the generated reference. Generated files may be refreshed but existing hand-written files are protected. Signatures currently use CLR type notation; properties, fields, events, inherited members, inheritdoc resolution, nullable annotations, exact default values, generic constraints and cross-assembly links are not included in this first version. XML DTDs are prohibited and comments are encoded before rendering.
