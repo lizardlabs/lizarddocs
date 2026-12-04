@@ -179,3 +179,5 @@ Run `lizarddocs dotnet-api MyLibrary.dll MyLibrary.xml docs/api.md --split` befo
 Generated type pages group public members into constructors, methods, properties/indexers, events and fields/constants. XML `P:`, `E:` and `F:` references resolve to the same stable member anchors as method references. Property/event accessor methods are not duplicated in the method list.
 
 API visibility is selected when generating the Markdown reference (`--visibility public|protected|all`); it defaults to `public`. Keep EntityWright and other public library sites on `public`. See [commands](commands.md).
+
+Top-level `inheritdoc` resolution and links to ancestor declarations work without loading assemblies or resolving dependencies. See [commands](commands.md) for the supported cases and limitations.

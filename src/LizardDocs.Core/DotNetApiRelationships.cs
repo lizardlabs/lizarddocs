@@ -158,7 +158,7 @@ public static partial class DotNetApiReference
         }
         var index = new StringBuilder(Marker + "\n\n<h1>" + E(assembly) + (visibility == ApiVisibility.Public ? " public API</h1>\n\n" : " API reference</h1>\n\n"));
         index.Append("<p>Visibility: ").Append(E(VisibilityLabel(visibility))).Append(". ").Append(types.Count).Append(" types; ").Append(total).Append(" API members; ")
-            .Append(missing).Append(" without an explicit summary.</p>\n\n");
+            .Append(missing).Append(" without a summary after documentation resolution.</p>\n\n");
         var pages = new List<(string Path, string Content)>();
         foreach (var type in ordered)
         {
@@ -170,6 +170,7 @@ public static partial class DotNetApiReference
             WriteComment(page, type.Comment, ids, false, id => Link(id, file));
             WriteRelationships(page, type, types, id => Link(id, file));
             WriteMembers(page, type, ids, id => Link(id, file), 2);
+            WriteAncestorMembers(page, type, types, id => Link(id, file), 2);
             pages.Add((Path.Combine(typeDir, file), page.ToString()));
         }
         var manifest = JsonSerializer.Serialize(new
