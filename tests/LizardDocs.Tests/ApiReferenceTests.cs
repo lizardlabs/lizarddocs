@@ -19,7 +19,7 @@ namespace ApiFixture
         public static int StaticProperty { get; set; }
         public T this[int index] => default!;
         public T this[string key] => default!;
-        private int HiddenProperty => 0;
+        private int HiddenProperty => HiddenConstant;
         public event EventHandler? Changed { add { } remove { } }
         private event EventHandler? HiddenEvent { add { } remove { } }
         public static event EventHandler<T>? GenericChanged { add { } remove { } }
