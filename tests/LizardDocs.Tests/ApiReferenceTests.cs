@@ -10,6 +10,14 @@ namespace ApiFixture
         public U Convert<U>(T value, U other) => other;
         public void Arrays(int[] values, ref T item) { }
         public void Nested(System.Collections.Generic.Dictionary<string, T> values) { }
+        protected void ExtensionPoint() { }
+        protected internal void SharedExtension() { }
+        private protected void AssemblyExtension() { }
+        protected int ExtensionProperty => 0;
+        protected event EventHandler? ExtensionEvent { add { } remove { } }
+        protected const int ExtensionField = 2;
+        protected class ExtensionType { public void Extend() { } }
+        private class PrivateNested { public void NestedMethod() { } }
         internal void Hidden() { }
         private void Private() { }
         public string Property { get; set; } = "";
@@ -34,7 +42,9 @@ namespace ApiFixture
     public class Parent<T> : IChildContract { public int Count => 0; public event EventHandler Changed { add { } remove { } } public void Start() { } }
     public class Child : Parent<int> { public void Stop() { } }
     public class Grandchild : Child { }
-    internal class HiddenType { public void NotPublic() { } }
+    internal class HiddenType { public void NotPublic() { } public class PublicNested { } }
+    internal interface IHiddenContract { }
+    public class PublicContractImplementation : IHiddenContract { }
 }
 
 internal static class ApiReferenceTests
@@ -71,6 +81,8 @@ internal static class ApiReferenceTests
                 !text.Contains("No explicit summary documented.") || text.Contains("<script>bad</script>") ||
                 text.Contains("NotPublic(") || text.Contains("Private(") || text.Contains("get_Property(") || text.Contains("add_Changed(") ||
                 text.Contains("HiddenProperty") || text.Contains("HiddenEvent") || text.Contains("HiddenConstant") ||
+                text.Contains("ExtensionPoint") || text.Contains("ExtensionProperty") || text.Contains("ExtensionEvent") ||
+                text.Contains("ExtensionField") || text.Contains("IHiddenContract") || text.Contains("PublicNested") ||
                 !text.Contains("Properties and indexers") || !text.Contains("Events") || !text.Contains("Fields and constants") ||
                 !text.Contains("Property description.") || !text.Contains("A text value.") ||
                 !text.Contains("Integer indexer.") || !text.Contains("String indexer.") ||
@@ -112,6 +124,39 @@ internal static class ApiReferenceTests
                 throw new Exception("Not all API pages were published.");
             DotNetApiReference.Generate(assembly.Location, xml, page);
             if (File.ReadAllText(page) != text) throw new Exception("API output is not deterministic.");
+            var protectedPage = Path.Combine(dir, "protected.md");
+            DotNetApiReference.Generate(assembly.Location, xml, protectedPage, visibility: ApiVisibility.Protected);
+            var protectedText = File.ReadAllText(protectedPage);
+            if (!protectedText.Contains("protected void ExtensionPoint()") ||
+                !protectedText.Contains("protected internal void SharedExtension()") ||
+                !protectedText.Contains("protected int ExtensionProperty { get; }") ||
+                !protectedText.Contains("protected event System.EventHandler ExtensionEvent") ||
+                !protectedText.Contains("protected const int ExtensionField") ||
+                !protectedText.Contains("ExtensionType") ||
+                protectedText.Contains("AssemblyExtension") || protectedText.Contains("NotPublic(") ||
+                protectedText.Contains("private void Private()") || protectedText.Contains("HiddenProperty"))
+                throw new Exception("Incorrect protected visibility.");
+            var allPage = Path.Combine(dir, "all.md");
+            DotNetApiReference.Generate(assembly.Location, xml, allPage, visibility: ApiVisibility.All);
+            var allText = File.ReadAllText(allPage);
+            if (!allText.Contains("internal void Hidden()") || !allText.Contains("private void Private()") ||
+                !allText.Contains("private protected void AssemblyExtension()") ||
+                !allText.Contains("private int HiddenProperty") || !allText.Contains("private event System.EventHandler HiddenEvent") ||
+                !allText.Contains("private const int HiddenConstant") || !allText.Contains("PublicNested") ||
+                allText.Contains("k__BackingField") || allText.Contains("add_Changed("))
+                throw new Exception("Incorrect all-member visibility.");
+            DotNetApiReference.Generate(assembly.Location, xml, splitIndex, split: true, visibility: ApiVisibility.All);
+            var manifest = Path.ChangeExtension(splitIndex, ".pages.json");
+            if (!File.ReadAllText(manifest).Contains("HiddenType")) throw new Exception("Internal type missing from manifest.");
+            DotNetApiReference.Generate(assembly.Location, xml, splitIndex, split: true);
+            if (File.ReadAllText(manifest).Contains("HiddenType")) throw new Exception("Internal type remained in public manifest.");
+            var rebuilt = SiteBuilder.Build(splitProject);
+            if (rebuilt.Errors.Count != 0) throw new Exception(string.Join("\n", rebuilt.Errors));
+            if (File.ReadAllText(Path.Combine(splitProject, "site/search/search_index.json")).Contains("HiddenType"))
+                throw new Exception("Internal type remained in public search.");
+            if (LizardDocs.Tool.Program.Main(["dotnet-api", assembly.Location, xml, allPage, "--visibility", "invalid"]) == 0 ||
+                LizardDocs.Tool.Program.Main(["dotnet-api", assembly.Location, xml, allPage, "--visibility", "public", "--visibility", "all"]) == 0)
+                throw new Exception("Invalid visibility option accepted.");
             File.WriteAllText(page, "# Hand-written");
             try { DotNetApiReference.Generate(assembly.Location, xml, page); throw new Exception("Overwrote hand-written content."); }
             catch (InvalidDataException) { }
