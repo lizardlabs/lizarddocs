@@ -177,3 +177,5 @@ api_navigation:
 Run `lizarddocs dotnet-api MyLibrary.dll MyLibrary.xml docs/api.md --split` before building. The generated manifest explicitly lists the type pages to publish, keeping unpublished or obsolete Markdown out of the site. Each page links to known same-assembly types and methods. The generated relationships have offline SVG diagrams, textual lists and Mermaid source. See [commands](commands.md) for the generation workflow.
 
 Generated type pages group public members into constructors, methods, properties/indexers, events and fields/constants. XML `P:`, `E:` and `F:` references resolve to the same stable member anchors as method references. Property/event accessor methods are not duplicated in the method list.
+
+API visibility is selected when generating the Markdown reference (`--visibility public|protected|all`); it defaults to `public`. Keep EntityWright and other public library sites on `public`. See [commands](commands.md).

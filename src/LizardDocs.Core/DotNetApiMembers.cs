@@ -8,42 +8,41 @@ namespace LizardDocs;
 public static partial class DotNetApiReference
 {
     private static IEnumerable<Member> ReadNonMethodMembers(MetadataReader md, TypeDefinition type,
-        string fullName, TypeNames provider, string[] genericParameters, Dictionary<string, XElement> comments)
+        string fullName, TypeNames provider, string[] genericParameters, Dictionary<string, XElement> comments, ApiVisibility visibility)
     {
         string Display(string value) => DisplayType(value, genericParameters, []);
-        bool Public(MethodDefinitionHandle handle) => !handle.IsNil &&
-            (md.GetMethodDefinition(handle).Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public;
-        string Modifier(MethodDefinitionHandle handle) => handle.IsNil ? "" :
-            (md.GetMethodDefinition(handle).Attributes & MethodAttributes.Static) != 0 ? "static " : "";
-        string Accessor(MethodDefinitionHandle handle, string keyword)
+        Access? AccessOf(MethodDefinitionHandle handle) => handle.IsNil ? null :
+            MethodAccess(md.GetMethodDefinition(handle).Attributes);
+        bool VisibleAccessor(MethodDefinitionHandle handle) =>
+            AccessOf(handle) is { } access && Included(access, visibility);
+        MethodDefinitionHandle MainAccessor(MethodDefinitionHandle first, MethodDefinitionHandle second)
         {
-            if (handle.IsNil) return "";
-            var method = md.GetMethodDefinition(handle);
-            var access = (method.Attributes & MethodAttributes.MemberAccessMask) switch
-            {
-                MethodAttributes.Public => "",
-                MethodAttributes.Private => "private ",
-                MethodAttributes.Family => "protected ",
-                MethodAttributes.Assembly => "internal ",
-                MethodAttributes.FamORAssem => "protected internal ",
-                MethodAttributes.FamANDAssem => "private protected ",
-                _ => "non-public "
-            };
-            return access + keyword + "; ";
+            if (first.IsNil) return second;
+            if (second.IsNil) return first;
+            return (int)AccessOf(first)!.Value >= (int)AccessOf(second)!.Value ? first : second;
+        }
+        string Modifier(MethodDefinitionHandle handle) =>
+            (md.GetMethodDefinition(handle).Attributes & MethodAttributes.Static) != 0 ? "static " : "";
+        string Accessor(MethodDefinitionHandle handle, string keyword, Access overall)
+        {
+            if (AccessOf(handle) is not { } access) return "";
+            return (access == overall ? "" : AccessLabel(access) + " ") + keyword + "; ";
         }
 
         foreach (var handle in type.GetProperties())
         {
             var property = md.GetPropertyDefinition(handle);
             var accessors = property.GetAccessors();
-            if (!Public(accessors.Getter) && !Public(accessors.Setter)) continue;
+            if (!VisibleAccessor(accessors.Getter) && !VisibleAccessor(accessors.Setter)) continue;
             var name = md.GetString(property.Name);
+            if (name.Contains('<')) continue;
             var signature = property.DecodeSignature(provider, (object?)null);
             var id = "P:" + fullName + "." + name.Replace('.', '#');
             if (signature.ParameterTypes.Length != 0)
                 id += "(" + string.Join(",", signature.ParameterTypes) + ")";
             // The setter has index parameters followed by the assigned value.
-            var methodHandle = !accessors.Getter.IsNil ? accessors.Getter : accessors.Setter;
+            var methodHandle = MainAccessor(accessors.Getter, accessors.Setter);
+            var overall = AccessOf(methodHandle)!.Value;
             var parameters = md.GetMethodDefinition(methodHandle).GetParameters().Select(md.GetParameter)
                 .Where(p => p.SequenceNumber > 0).ToDictionary(p => (int)p.SequenceNumber);
             var indexParameters = signature.ParameterTypes.Select((p, index) =>
@@ -56,8 +55,8 @@ public static partial class DotNetApiReference
                     .ReturnType.EndsWith(" [init]", StringComparison.Ordinal) ? "init" : "set";
             var returnType = signature.ReturnType.EndsWith('@') ? "ref " + Display(signature.ReturnType.TrimEnd('@')) :
                 Display(signature.ReturnType);
-            var display = "public " + Modifier(methodHandle) + returnType + " " + displayName + " { " +
-                Accessor(accessors.Getter, "get") + Accessor(accessors.Setter, setter) + "}";
+            var display = AccessLabel(overall) + " " + Modifier(methodHandle) + returnType + " " + displayName + " { " +
+                Accessor(accessors.Getter, "get", overall) + Accessor(accessors.Setter, setter, overall) + "}";
             yield return new(id, name, display, comments.GetValueOrDefault(id));
         }
 
@@ -65,8 +64,9 @@ public static partial class DotNetApiReference
         {
             var ev = md.GetEventDefinition(handle);
             var accessors = ev.GetAccessors();
-            if (!Public(accessors.Adder) && !Public(accessors.Remover)) continue;
+            if (!VisibleAccessor(accessors.Adder) && !VisibleAccessor(accessors.Remover)) continue;
             var name = md.GetString(ev.Name);
+            if (name.Contains('<')) continue;
             var id = "E:" + fullName + "." + name.Replace('.', '#');
             var eventType = ev.Type.Kind switch
             {
@@ -75,26 +75,31 @@ public static partial class DotNetApiReference
                 HandleKind.TypeSpecification => provider.GetTypeFromSpecification(md, null, (TypeSpecificationHandle)ev.Type, 0),
                 _ => throw new InvalidDataException("Unsupported event type metadata.")
             };
-            var method = !accessors.Adder.IsNil ? accessors.Adder : accessors.Remover;
-            var display = "public " + Modifier(method) + "event " + Display(eventType) + " " + name;
-            if (!Public(accessors.Adder) || !Public(accessors.Remover))
-                display += " { " + Accessor(accessors.Adder, "add") + Accessor(accessors.Remover, "remove") + "}";
+            var method = MainAccessor(accessors.Adder, accessors.Remover);
+            var overall = AccessOf(method)!.Value;
+            var display = AccessLabel(overall) + " " + Modifier(method) + "event " + Display(eventType) + " " + name;
+            if (AccessOf(accessors.Adder) != overall || AccessOf(accessors.Remover) != overall)
+                display += " { " + Accessor(accessors.Adder, "add", overall) + Accessor(accessors.Remover, "remove", overall) + "}";
             yield return new(id, name, display, comments.GetValueOrDefault(id));
         }
 
         foreach (var handle in type.GetFields())
         {
             var field = md.GetFieldDefinition(handle);
-            if ((field.Attributes & FieldAttributes.FieldAccessMask) != FieldAttributes.Public) continue;
+            var access = FieldAccess(field.Attributes);
+            if (!Included(access, visibility)) continue;
             if ((field.Attributes & FieldAttributes.SpecialName) != 0 ||
                 (field.Attributes & FieldAttributes.RTSpecialName) != 0) continue;
             var name = md.GetString(field.Name);
+            if (name.Contains('<')) continue;
+            // Field-like event storage is represented by its event, not as a second member.
+            if (type.GetEvents().Any(h => md.GetString(md.GetEventDefinition(h).Name) == name)) continue;
             var id = "F:" + fullName + "." + name;
             var flags = field.Attributes;
             var modifier = (flags & FieldAttributes.Literal) != 0 ? "const " :
                 ((flags & FieldAttributes.Static) != 0 ? "static " : "") +
                 ((flags & FieldAttributes.InitOnly) != 0 ? "readonly " : "");
-            var display = "public " + modifier + Display(field.DecodeSignature(provider, (object?)null)) + " " + name;
+            var display = AccessLabel(access) + " " + modifier + Display(field.DecodeSignature(provider, (object?)null)) + " " + name;
             yield return new(id, name, display, comments.GetValueOrDefault(id));
         }
     }
@@ -110,7 +115,7 @@ public static partial class DotNetApiReference
             ("events", "Events", m => m.Id.StartsWith("E:", StringComparison.Ordinal)),
             ("fields", "Fields and constants", m => m.Id.StartsWith("F:", StringComparison.Ordinal))
         };
-        if (type.Members.Count == 0) { output.Append("<p>No declared public members.</p>\n\n"); return; }
+        if (type.Members.Count == 0) { output.Append("<p>No declared members at the selected visibility.</p>\n\n"); return; }
         foreach (var group in groups)
         {
             var members = type.Members.Where(group.Matches).OrderBy(m => m.Name, StringComparer.Ordinal)

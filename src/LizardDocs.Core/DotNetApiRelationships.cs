@@ -136,7 +136,7 @@ public static partial class DotNetApiReference
             .Append(E(mermaid.ToString()).Replace("\n", "&#10;")).Append("</code></pre></details>\n\n");
     }
 
-    private static CheckResult GenerateSplit(string assembly, List<ApiType> types, string outputPath, int total, int missing)
+    private static CheckResult GenerateSplit(string assembly, List<ApiType> types, string outputPath, int total, int missing, ApiVisibility visibility)
     {
         var directory = Path.GetDirectoryName(outputPath)!;
         var prefix = Path.GetFileNameWithoutExtension(outputPath) + "-types";
@@ -156,8 +156,8 @@ public static partial class DotNetApiReference
             var file = files.GetValueOrDefault(id) ?? memberFiles.GetValueOrDefault(id);
             return file is null ? null : (file == current ? "" : current is null ? prefix + "/" + file : file) + "#" + Anchor(id);
         }
-        var index = new StringBuilder(Marker + "\n\n<h1>" + E(assembly) + " public API</h1>\n\n");
-        index.Append("<p>").Append(types.Count).Append(" public types; ").Append(total).Append(" public API members; ")
+        var index = new StringBuilder(Marker + "\n\n<h1>" + E(assembly) + (visibility == ApiVisibility.Public ? " public API</h1>\n\n" : " API reference</h1>\n\n"));
+        index.Append("<p>Visibility: ").Append(E(VisibilityLabel(visibility))).Append(". ").Append(types.Count).Append(" types; ").Append(total).Append(" API members; ")
             .Append(missing).Append(" without an explicit summary.</p>\n\n");
         var pages = new List<(string Path, string Content)>();
         foreach (var type in ordered)
@@ -166,6 +166,7 @@ public static partial class DotNetApiReference
             index.Append("<p><a href=\"").Append(E(Link(type.Id)!)).Append("\">").Append(E(type.DisplayName)).Append("</a></p>\n\n");
             var page = new StringBuilder(Marker + "\n\n<h1 id=\"" + Anchor(type.Id) + "\">" + E(type.DisplayName) + "</h1>\n\n");
             page.Append("<p><a href=\"../").Append(E(Path.GetFileName(outputPath))).Append("\">API index</a></p>\n\n");
+            page.Append("<p>Accessibility: ").Append(E(type.Accessibility)).Append("</p>\n\n");
             WriteComment(page, type.Comment, ids, false, id => Link(id, file));
             WriteRelationships(page, type, types, id => Link(id, file));
             WriteMembers(page, type, ids, id => Link(id, file), 2);
@@ -174,6 +175,7 @@ public static partial class DotNetApiReference
         var manifest = JsonSerializer.Serialize(new
         {
             generator = "LizardDocs dotnet-api",
+            visibility = visibility.ToString().ToLowerInvariant(),
             pages = ordered.Select(t => new { title = t.DisplayName, source = prefix + "/" + files[t.Id] })
         }, new JsonSerializerOptions { WriteIndented = true });
         // Preflight all outputs before writing any file; do not replace unrelated files or symlinks.
@@ -190,7 +192,7 @@ public static partial class DotNetApiReference
         Directory.CreateDirectory(typeDir);
         foreach (var page in pages) WriteGenerated(page.Path, page.Content);
         WriteGenerated(manifestPath, manifest + "\n");
-        return new($"Generated {types.Count} type pages, {total} public API members; {missing} missing summaries. Navigation: {manifestPath}", []);
+        return new($"Generated {types.Count} type pages, {total} API members; {missing} missing summaries. Navigation: {manifestPath}", []);
     }
 
     private static void WriteGenerated(string path, string content)
