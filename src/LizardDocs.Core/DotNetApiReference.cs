@@ -196,11 +196,11 @@ public static partial class DotNetApiReference
             };
             if (label is null) continue;
             output.Append("<div><strong>").Append(E(label)).Append("</strong>: ");
-            var nodes = element.Name.LocalName switch
+            IEnumerable<XNode> nodes = element.Name.LocalName switch
             {
                 "seealso" => new XNode[] { element },
                 "lizarddocs-inherited-from" => new XNode[] { new XElement("see", new XAttribute("cref", (string?)element.Attribute("cref") ?? "")) },
-                "inheritdoc" when element.Attribute("cref") is { } cref => new XNode[] { new XElement("see", new XAttribute("cref", cref.Value)) },
+                "inheritdoc" when element.Attribute("cref") is { } cref && ids.Contains(cref.Value) => new XNode[] { new XElement("see", new XAttribute("cref", cref.Value)) },
                 _ => element.Nodes()
             };
             output.Append(Render(nodes, ids, links));

@@ -56,7 +56,7 @@ namespace ApiFixture
         public override int Compute(int value) => base.Compute(value);
         public override int Amount => 1;
         public void Execute() { }
-        public void LocalOverride() { }
+        public int LocalOverride(int value) => value;
         public void CycleA() { }
         public void CycleB() { }
         public void UnsupportedPath() { }
@@ -102,7 +102,7 @@ internal static class ApiReferenceTests
                 <member name="P:ApiFixture.DocumentedChild.Amount"><inheritdoc cref="P:ApiFixture.DocumentedBase.Amount"/><summary>Child amount.</summary></member>
                 <member name="M:ApiFixture.IInheritedDocs.Execute"><summary>Execute contract.</summary></member>
                 <member name="M:ApiFixture.DocumentedChild.Execute"><inheritdoc cref="M:ApiFixture.IInheritedDocs.Execute"/></member>
-                <member name="M:ApiFixture.DocumentedChild.LocalOverride"><inheritdoc cref="M:ApiFixture.DocumentedBase.Compute(System.Int32)"/><summary>Local description.</summary></member>
+                <member name="M:ApiFixture.DocumentedChild.LocalOverride(System.Int32)"><inheritdoc cref="M:ApiFixture.DocumentedBase.Compute(System.Int32)"/><summary>Local description.</summary></member>
                 <member name="M:ApiFixture.DocumentedChild.CycleA"><inheritdoc cref="M:ApiFixture.DocumentedChild.CycleB"/></member>
                 <member name="M:ApiFixture.DocumentedChild.CycleB"><inheritdoc cref="M:ApiFixture.DocumentedChild.CycleA"/></member>
                 <member name="M:ApiFixture.DocumentedChild.UnsupportedPath"><inheritdoc cref="M:ApiFixture.DocumentedBase.Compute(System.Int32)" path="summary"/></member>
