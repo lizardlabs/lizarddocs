@@ -44,7 +44,7 @@ public static partial class DotNetApiReference
         var lookup = types.ToDictionary(t => t.Id, StringComparer.Ordinal);
         var relations = new List<Relation>();
         if (type.BaseType is { } parent) relations.Add(new(parent, "Base type", false, false));
-        foreach (var iface in type.Interfaces) relations.Add(new(iface, type.IsInterface ? "Base interface" : "Implemented interface", false, true));
+        foreach (var iface in type.Interfaces) relations.Add(new(iface, type.IsInterface ? "Base interface" : "Implemented interface", false, !type.IsInterface));
         foreach (var child in types.Where(t => t.BaseType == type.Id).OrderBy(t => t.Name, StringComparer.Ordinal))
             relations.Add(new(child.Id, "Direct derived type", true, false));
         foreach (var child in types.Where(t => t.Interfaces.Contains(type.Id, StringComparer.Ordinal)).OrderBy(t => t.Name, StringComparer.Ordinal))
@@ -83,6 +83,7 @@ public static partial class DotNetApiReference
         var rows = Math.Max(1, Math.Max(upper.Length, lower.Length));
         var height = Math.Max(140, rows * 62 + 24);
         var center = height / 2;
+        output.Append("<p>Left: base types and interfaces. Right: derived or implementing types. Dashed connectors indicate interface implementation.</p>\n\n");
         output.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Type relationship diagram\" viewBox=\"0 0 900 ")
             .Append(height).Append("\" width=\"100%\" style=\"max-width:900px;height:auto;color:inherit\">");
         void Box(int x, int y, string id)
@@ -106,6 +107,10 @@ public static partial class DotNetApiReference
                     .Append("\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".6\"");
                 if (items[i].Interface) output.Append(" stroke-dasharray=\"5 4\"");
                 output.Append("/>");
+                var tipX = incoming ? 575 : 258;
+                var tipY = incoming ? center : y;
+                output.Append("<path d=\"M").Append(tipX).Append(' ').Append(tipY)
+                    .Append(" l12 -6 v12 z\" fill=\"var(--site-bg, white)\" stroke=\"currentColor\"/>");
                 Box(incoming ? 642 : 8, y, items[i].Id);
             }
         }
