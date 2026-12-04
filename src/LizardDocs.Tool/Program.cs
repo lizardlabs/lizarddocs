@@ -10,14 +10,14 @@ public static class Program
         {
             if (args.Length == 0 || args[0] is "help" or "--help" or "-h")
             {
-                Console.WriteLine("LizardDocs: Markdown to static HTML with .NET.\n\nCommands: dotnet-api DLL XML OUTPUT.md, new PATH [--name NAME], check, build, package, site-check, serve, deploy\nOptions: --root PATH, --output PATH, --archive PATH, --site-url URL, --port NUMBER\nDeployment: --deploy-config PATH, --dry-run\nBuild/package stay local. Deploy builds, validates and uploads using private FTP/FTPS settings.");
+                Console.WriteLine("LizardDocs: Markdown to static HTML with .NET.\n\nCommands: dotnet-api DLL XML OUTPUT.md [--split], new PATH [--name NAME], check, build, package, site-check, serve, deploy\nOptions: --root PATH, --output PATH, --archive PATH, --site-url URL, --port NUMBER\nDeployment: --deploy-config PATH, --dry-run\nBuild/package stay local. Deploy builds, validates and uploads using private FTP/FTPS settings.");
                 return 0;
             }
             if (args[0] == "--version") { Console.WriteLine("LizardDocs " + typeof(Program).Assembly.GetName().Version!.ToString(3)); return 0; }
             if (args[0] == "dotnet-api")
             {
-                if (args.Length != 4) throw new ArgumentException("Expected: lizarddocs dotnet-api DLL XML OUTPUT.md");
-                var api = DotNetApiReference.Generate(args[1], args[2], args[3]);
+                if (args.Length != 4 && !(args.Length == 5 && args[4] == "--split")) throw new ArgumentException("Expected: lizarddocs dotnet-api DLL XML OUTPUT.md [--split]");
+                var api = DotNetApiReference.Generate(args[1], args[2], args[3], args.Length == 5);
                 Console.WriteLine(api.Summary);
                 return api.Errors.Count == 0 ? 0 : 1;
             }
