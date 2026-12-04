@@ -157,7 +157,7 @@ public static partial class DotNetApiReference
             return file is null ? null : (file == current ? "" : current is null ? prefix + "/" + file : file) + "#" + Anchor(id);
         }
         var index = new StringBuilder(Marker + "\n\n<h1>" + E(assembly) + " public API</h1>\n\n");
-        index.Append("<p>").Append(types.Count).Append(" public types; ").Append(total).Append(" public methods and constructors; ")
+        index.Append("<p>").Append(types.Count).Append(" public types; ").Append(total).Append(" public API members; ")
             .Append(missing).Append(" without an explicit summary.</p>\n\n");
         var pages = new List<(string Path, string Content)>();
         foreach (var type in ordered)
@@ -168,13 +168,7 @@ public static partial class DotNetApiReference
             page.Append("<p><a href=\"../").Append(E(Path.GetFileName(outputPath))).Append("\">API index</a></p>\n\n");
             WriteComment(page, type.Comment, ids, false, id => Link(id, file));
             WriteRelationships(page, type, types, id => Link(id, file));
-            page.Append("<h2 id=\"methods\">Declared public methods and constructors</h2>\n\n");
-            if (type.Members.Count == 0) page.Append("<p>No declared public methods or constructors.</p>\n\n");
-            foreach (var member in type.Members.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.Id, StringComparer.Ordinal))
-            {
-                page.Append("<h3 id=\"").Append(Anchor(member.Id)).Append("\">").Append(E(member.Signature)).Append("</h3>\n\n");
-                WriteComment(page, member.Comment, ids, true, id => Link(id, file));
-            }
+            WriteMembers(page, type, ids, id => Link(id, file), 2);
             pages.Add((Path.Combine(typeDir, file), page.ToString()));
         }
         var manifest = JsonSerializer.Serialize(new
@@ -196,7 +190,7 @@ public static partial class DotNetApiReference
         Directory.CreateDirectory(typeDir);
         foreach (var page in pages) WriteGenerated(page.Path, page.Content);
         WriteGenerated(manifestPath, manifest + "\n");
-        return new($"Generated {types.Count} type pages, {total} public methods and constructors; {missing} missing summaries. Navigation: {manifestPath}", []);
+        return new($"Generated {types.Count} type pages, {total} public API members; {missing} missing summaries. Navigation: {manifestPath}", []);
     }
 
     private static void WriteGenerated(string path, string content)
