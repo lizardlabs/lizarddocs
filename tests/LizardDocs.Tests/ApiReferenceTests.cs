@@ -13,10 +13,25 @@ namespace ApiFixture
         internal void Hidden() { }
         private void Private() { }
         public string Property { get; set; } = "";
+        public T ReadOnly => default!;
+        public int Restricted { get; private set; }
+        public string InitOnly { get; init; } = "";
+        public static int StaticProperty { get; set; }
+        public T this[int index] => default!;
+        public T this[string key] => default!;
+        private int HiddenProperty => 0;
+        public event EventHandler? Changed { add { } remove { } }
+        private event EventHandler? HiddenEvent { add { } remove { } }
+        public static event EventHandler<T>? GenericChanged { add { } remove { } }
+        public readonly int InstanceField = 0;
+        public static readonly string StaticField = "";
+        public const int Constant = 42;
+        private const int HiddenConstant = 1;
     }
-    public interface IBaseContract { }
+    public enum Choice { First, Second }
+    public interface IBaseContract { int Count { get; } event EventHandler Changed; }
     public interface IChildContract : IBaseContract { }
-    public class Parent<T> : IChildContract { public void Start() { } }
+    public class Parent<T> : IChildContract { public int Count => 0; public event EventHandler Changed { add { } remove { } } public void Start() { } }
     public class Child : Parent<int> { public void Stop() { } }
     public class Grandchild : Child { }
     internal class HiddenType { public void NotPublic() { } }
@@ -39,6 +54,12 @@ internal static class ApiReferenceTests
                 <member name="M:ApiFixture.PublicMethods`1.Convert``1(`0,``0)"><summary>Convert generic parameters.</summary></member>
                 <member name="M:ApiFixture.PublicMethods`1.Arrays(System.Int32[],`0@)"><summary>Array and reference.</summary></member>
                 <member name="M:ApiFixture.PublicMethods`1.Nested(System.Collections.Generic.Dictionary{System.String,`0})"><summary>Nested generic argument.</summary></member>
+                <member name="P:ApiFixture.PublicMethods`1.Property"><summary>Property description. <see cref="E:ApiFixture.PublicMethods`1.Changed"/></summary><value>A text value.</value></member>
+                <member name="P:ApiFixture.PublicMethods`1.Item(System.Int32)"><summary>Integer indexer.</summary><param name="index">Index.</param></member>
+                <member name="P:ApiFixture.PublicMethods`1.Item(System.String)"><summary>String indexer.</summary><param name="key">Key.</param></member>
+                <member name="E:ApiFixture.PublicMethods`1.Changed"><summary>Change notification.</summary></member>
+                <member name="F:ApiFixture.PublicMethods`1.Constant"><summary>Constant description.</summary></member>
+                <member name="F:ApiFixture.Choice.First"><summary>First choice.</summary></member>
                 </members></doc>
                 """);
             var page = Path.Combine(dir, "reference.md");
@@ -48,7 +69,17 @@ internal static class ApiReferenceTests
                 !text.Contains("Convert generic parameters.") || !text.Contains("Array and reference.") ||
                 !text.Contains("Nested generic argument.") || !text.Contains("href=\"#api-") ||
                 !text.Contains("No explicit summary documented.") || text.Contains("<script>bad</script>") ||
-                text.Contains("NotPublic(") || text.Contains("Private(") || text.Contains("get_Property("))
+                text.Contains("NotPublic(") || text.Contains("Private(") || text.Contains("get_Property(") || text.Contains("add_Changed(") ||
+                text.Contains("HiddenProperty") || text.Contains("HiddenEvent") || text.Contains("HiddenConstant") ||
+                !text.Contains("Properties and indexers") || !text.Contains("Events") || !text.Contains("Fields and constants") ||
+                !text.Contains("Property description.") || !text.Contains("A text value.") ||
+                !text.Contains("Integer indexer.") || !text.Contains("String indexer.") ||
+                !text.Contains("Change notification.") || !text.Contains("Constant description.") ||
+                !text.Contains("First choice.") || !text.Contains("public int Restricted { get; private set; }") ||
+                !text.Contains("public string InitOnly { get; init; }") ||
+                !text.Contains("public static int StaticProperty { get; set; }") ||
+                !text.Contains("public T Item[int index] { get; }") ||
+                !text.Contains("public static readonly string StaticField") || text.Contains("value__"))
                 throw new Exception("API reference did not match metadata and XML.");
             var markdown = new MarkdownPage(text);
             if (markdown.Errors.Count != 0 || !markdown.Html.Contains("<h3 id=")) throw new Exception("Invalid generated Markdown.");
