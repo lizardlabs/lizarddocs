@@ -19,7 +19,7 @@
     for (const code of doc.querySelectorAll('pre code')) {
       if (code.dataset.csEnhanced === 'true') continue;
       const source = code.textContent;
-      if (!code.classList.contains('language-text') && !code.classList.contains('language-plaintext')) {
+      if (!code.classList.contains('language-text') && !code.classList.contains('language-plaintext') && !code.classList.contains('language-mermaid')) {
         const fragment = doc.createDocumentFragment();
         for (const token of highlightTokens(source)) {
           if (token.kind) { const span = doc.createElement('span'); span.className = 'cs-' + token.kind; span.textContent = token.text; fragment.append(span); }

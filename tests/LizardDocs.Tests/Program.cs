@@ -17,6 +17,7 @@ var temporary = Path.Combine(Path.GetTempPath(), "lizarddocs-tests-" + Guid.NewG
 var project = Path.Combine(temporary, "atlas"); var output = Path.Combine(project, "site");
 try
 {
+    ApiReferenceTests.Run(temporary, Test);
     SearchTests.Run(temporary, Test);
     PresentationTests.Run(temporary, Test);
     DeploymentTests.Run(temporary, Test);

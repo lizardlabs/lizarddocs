@@ -30,3 +30,23 @@ lizarddocs serve --root atlas-docs --port 8080
 ## Failure and output safety
 
 Success returns exit code 0; invalid input, validation failure or an I/O failure returns 1. Failed checks do not report a successful build. Failed source/output validation preserves previous generated output and ZIP files. Builds use staging directories and ZIP entries have deterministic timestamps.
+
+## .NET API reference (first version)
+
+Enable `GenerateDocumentationFile` in the target C# project and build it. Then run:
+
+```sh
+lizarddocs dotnet-api bin/Release/net10.0/MyLibrary.dll bin/Release/net10.0/MyLibrary.xml docs/api-reference.md
+```
+
+Add `API reference: api-reference.md` to the site navigation and build normally. The tool reads PE metadata without loading or executing the library or its dependencies. Public declared constructors, methods, properties, indexers, events and fields are matched to XML comments by documentation ID; missing summaries are explicit. Overloads have stable anchors, and local `cref` links resolve within the generated reference. Generated files may be refreshed but existing hand-written files are protected. Signatures are derived from CLR metadata with C# primitive aliases and generic parameter names; inherited members, inheritdoc resolution, nullable annotations, exact default values, generic constraints and cross-assembly links are not included in this first version. XML DTDs are prohibited and comments are encoded before rendering.
+
+### Per-type pages and relationships
+
+Add `--split` to the `dotnet-api` command to generate an index, a sibling `-types` directory and a `.pages.json` navigation manifest. Keep the index in `nav` and list the manifest under `api_navigation` (paths relative to the documentation directory). Each public type, including interfaces without declared methods, gets its own page. The generator lists base types, interface metadata entries, direct derived types, derived interfaces, implementing types and indirect descendants reachable in the inspected assembly. It renders an offline SVG preview and includes editable Mermaid class diagram source. No Mermaid JavaScript or CDN is required. Relationships across other assemblies are shown as external type names, not expanded. Interface entries reflect compiled metadata, not necessarily only interfaces explicitly named in C# source. Old generated pages are not automatically deleted, but obsolete pages are removed from the current manifest and index. Do not commit generated files; generate before check/build/package.
+
+Public property accessors are shown with their actual accessibility, including private setters and init-only setters. Indexed properties use their CLR property names and parameter signatures. Events show the delegate type, and fields show static, readonly or const modifiers; constant values, nullable annotations, exact defaults and full C# declaration reconstruction are not implemented. Enum members are included as public literal fields. XML `value` is rendered alongside other documentation tags. Coverage counts now include all supported public member kinds.
+
+### API visibility
+
+The default is `--visibility public`: externally visible public types and their public members only. `--visibility protected` additionally includes protected and protected-internal extension points on accessible types. `--visibility all` includes internal and private declarations for internal documentation. Compiler-generated names and special accessor methods remain excluded. A public property still shows its non-public setter accessibility, without treating the setter as a separate member. Use separate output directories for public and internal documentation; visibility is a selection filter, not a confidentiality or sanitization guarantee. Regenerate before packaging and do not publish internal output accidentally. The split manifest includes only selected type pages; previously generated, now-unlisted source pages are not deleted automatically.
