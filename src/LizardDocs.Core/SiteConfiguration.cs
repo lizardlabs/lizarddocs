@@ -147,7 +147,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
         if (legacyMarker.Length > 0 && (Path.GetFileName(legacyMarker) != legacyMarker || legacyMarker.Contains('\\') || legacyMarker.Contains(':'))) throw new InvalidDataException("Legacy marker must be a filename");
         var title = Scalar("site_name");
         if (string.IsNullOrWhiteSpace(title)) throw new InvalidDataException("site_name must not be empty");
-        var nav = ParseNavigation(navigation);
+        var nav = ParseNavigation(navigation).Concat(ApiNavigation.Load(root, docsDirectory, List("api_navigation"))).ToArray();
         var published = Flatten(nav).Concat(legal).Select(page => page.Source!).ToHashSet(StringComparer.Ordinal);
         foreach (var source in seo.Pages.Keys)
             if (!published.Contains(source)) throw new InvalidDataException("SEO override points to an unpublished page: " + source);

@@ -14,6 +14,11 @@ namespace ApiFixture
         private void Private() { }
         public string Property { get; set; } = "";
     }
+    public interface IBaseContract { }
+    public interface IChildContract : IBaseContract { }
+    public class Parent<T> : IChildContract { public void Start() { } }
+    public class Child : Parent<int> { public void Stop() { } }
+    public class Grandchild : Child { }
     internal class HiddenType { public void NotPublic() { } }
 }
 
@@ -57,6 +62,23 @@ internal static class ApiReferenceTests
             if (!File.Exists(Path.Combine(site, "reference.html")) ||
                 !File.ReadAllText(Path.Combine(site, "search/search_index.json")).Contains("Load by number."))
                 throw new Exception("API reference missing from site or search.");
+            var splitProject = Path.Combine(dir, "split-site");
+            SiteInitializer.Create(splitProject, "Split API");
+            var splitIndex = Path.Combine(splitProject, "docs/api.md");
+            DotNetApiReference.Generate(assembly.Location, xml, splitIndex, split: true);
+            var typePages = Directory.GetFiles(Path.Combine(splitProject, "docs/api-types"), "*.md");
+            var parent = typePages.Select(File.ReadAllText).Single(s => s.Contains(">ApiFixture.Parent&lt;T&gt;</h1>"));
+            var iface = typePages.Select(File.ReadAllText).Single(s => s.Contains(">ApiFixture.IBaseContract</h1>"));
+            if (!parent.Contains("Direct derived type") || !parent.Contains("ApiFixture.Child") ||
+                !parent.Contains("ApiFixture.Grandchild") || !parent.Contains("Mermaid diagram source") ||
+                !iface.Contains("ApiFixture.IChildContract") || !iface.Contains("ApiFixture.Grandchild"))
+                throw new Exception("Missing reverse or indirect type relationships.");
+            File.AppendAllText(Path.Combine(splitProject, "lizarddocs.yml"),
+                "  - API index: api.md\napi_navigation:\n  - api.pages.json\n");
+            var splitBuild = SiteBuilder.Build(splitProject);
+            if (splitBuild.Errors.Count != 0) throw new Exception(string.Join("\n", splitBuild.Errors));
+            if (Directory.GetFiles(Path.Combine(splitProject, "site/api-types"), "*.html").Length != typePages.Length)
+                throw new Exception("Not all API pages were published.");
             DotNetApiReference.Generate(assembly.Location, xml, page);
             if (File.ReadAllText(page) != text) throw new Exception("API output is not deterministic.");
             File.WriteAllText(page, "# Hand-written");

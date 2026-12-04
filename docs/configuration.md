@@ -163,3 +163,15 @@ Basic title, description and social metadata are always generated. The optional 
 Each legal page is a normal, author-maintained Markdown file in the documentation directory. List it once in legal_pages rather than nav: the generator publishes it, validates links, includes it in search, and adds a relative footer link on every page. The four entries are independent and optional. A local cookies page supplies the consent link when privacy_url is omitted. Existing absolute footer_links and external privacy_url are still supported.
 
 See the [public-site example](https://github.com/lizardlabs/lizarddocs/tree/feature/hallmark-template/examples/public-site) for complete draft content. Review the actual controller identity, contact information, hosting, log retention, analytics, vendors, international transfers, applicable law and product-specific license/purchase arrangements before enabling the pages on a production site. Draft examples are not a compliance guarantee and should never be published unchanged.
+
+## Generated .NET API navigation
+
+```yaml
+nav:
+  - Home: index.md
+  - API reference: api.md
+api_navigation:
+  - api.pages.json
+```
+
+Run `lizarddocs dotnet-api MyLibrary.dll MyLibrary.xml docs/api.md --split` before building. The generated manifest explicitly lists the type pages to publish, keeping unpublished or obsolete Markdown out of the site. Each page links to known same-assembly types and methods. The generated relationships have offline SVG diagrams, textual lists and Mermaid source. See [commands](commands.md) for the generation workflow.

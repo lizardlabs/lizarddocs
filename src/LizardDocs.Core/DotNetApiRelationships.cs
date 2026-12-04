@@ -52,7 +52,7 @@ public static partial class DotNetApiReference
         if (relations.Count == 0) return;
         string Name(string id) => lookup.TryGetValue(id, out var t) ? t.DisplayName : id[2..];
         string Link(string id) => link(id) is { } href ? "<a href=\"" + E(href) + "\">" + E(Name(id)) + "</a>" : "<code>" + E(Name(id)) + "</code>";
-        output.Append("<h4 id=\"").Append(Anchor(type.Id + ":relationships")).Append("\">Type relationships</h4>\n\n");
+        output.Append("<h2 id=\"").Append(Anchor(type.Id + ":relationships")).Append("\">Type relationships</h2>\n\n");
         output.Append("<p>Relationships from inspected CLR metadata. Generic arguments are reduced to their type definitions. External types are not expanded.</p>\n\n");
         foreach (var group in relations.GroupBy(r => r.Role))
         {
