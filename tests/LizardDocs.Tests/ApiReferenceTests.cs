@@ -43,6 +43,29 @@ namespace ApiFixture
     public class Child : Parent<int> { public void Stop() { } }
     public class Grandchild : Child { }
     internal class HiddenType { public void NotPublic() { } public class PublicNested { } }
+    public interface IInheritedDocs { void Execute(); }
+    public class DocumentedBase
+    {
+        public virtual int Compute(int value) => value;
+        public virtual int Amount => 0;
+        public event EventHandler? Notification { add { } remove { } }
+        public void BaseOnly() { }
+    }
+    public class DocumentedChild : DocumentedBase, IInheritedDocs
+    {
+        public override int Compute(int value) => base.Compute(value);
+        public override int Amount => 1;
+        public void Execute() { }
+        public void LocalOverride() { }
+        public void CycleA() { }
+        public void CycleB() { }
+        public void UnsupportedPath() { }
+        public void HiddenReference() { }
+    }
+    public class DocumentedGrandchild : DocumentedChild
+    {
+        public override int Compute(int value) => base.Compute(value);
+    }
     internal interface IHiddenContract { }
     public class PublicContractImplementation : IHiddenContract { }
 }
@@ -70,6 +93,21 @@ internal static class ApiReferenceTests
                 <member name="E:ApiFixture.PublicMethods`1.Changed"><summary>Change notification.</summary></member>
                 <member name="F:ApiFixture.PublicMethods`1.Constant"><summary>Constant description.</summary></member>
                 <member name="F:ApiFixture.Choice.First"><summary>First choice.</summary></member>
+                <member name="T:ApiFixture.DocumentedBase"><summary>Base contract documentation.</summary></member>
+                <member name="T:ApiFixture.DocumentedChild"><inheritdoc/></member>
+                <member name="M:ApiFixture.DocumentedBase.Compute(System.Int32)"><summary>Compute the result.</summary><param name="value">Input number.</param><returns>Computed result.</returns></member>
+                <member name="M:ApiFixture.DocumentedChild.Compute(System.Int32)"><inheritdoc/><remarks>Child-specific remarks.</remarks></member>
+                <member name="M:ApiFixture.DocumentedGrandchild.Compute(System.Int32)"><inheritdoc/></member>
+                <member name="P:ApiFixture.DocumentedBase.Amount"><summary>Base amount.</summary><value>Numeric amount.</value></member>
+                <member name="P:ApiFixture.DocumentedChild.Amount"><inheritdoc cref="P:ApiFixture.DocumentedBase.Amount"/><summary>Child amount.</summary></member>
+                <member name="M:ApiFixture.IInheritedDocs.Execute"><summary>Execute contract.</summary></member>
+                <member name="M:ApiFixture.DocumentedChild.Execute"><inheritdoc cref="M:ApiFixture.IInheritedDocs.Execute"/></member>
+                <member name="M:ApiFixture.DocumentedChild.LocalOverride"><inheritdoc cref="M:ApiFixture.DocumentedBase.Compute(System.Int32)"/><summary>Local description.</summary></member>
+                <member name="M:ApiFixture.DocumentedChild.CycleA"><inheritdoc cref="M:ApiFixture.DocumentedChild.CycleB"/></member>
+                <member name="M:ApiFixture.DocumentedChild.CycleB"><inheritdoc cref="M:ApiFixture.DocumentedChild.CycleA"/></member>
+                <member name="M:ApiFixture.DocumentedChild.UnsupportedPath"><inheritdoc cref="M:ApiFixture.DocumentedBase.Compute(System.Int32)" path="summary"/></member>
+                <member name="M:ApiFixture.HiddenType.NotPublic"><summary>Internal implementation detail.</summary></member>
+                <member name="M:ApiFixture.DocumentedChild.HiddenReference"><inheritdoc cref="M:ApiFixture.HiddenType.NotPublic"/></member>
                 </members></doc>
                 """);
             var page = Path.Combine(dir, "reference.md");
@@ -116,6 +154,18 @@ internal static class ApiReferenceTests
                 !parent.Contains("ApiFixture.Grandchild") || !parent.Contains("Mermaid diagram source") ||
                 !iface.Contains("ApiFixture.IChildContract") || !iface.Contains("ApiFixture.Grandchild"))
                 throw new Exception("Missing reverse or indirect type relationships.");
+            var documentedChild = typePages.Select(File.ReadAllText).Single(s => s.Contains(">ApiFixture.DocumentedChild</h1>"));
+            var documentedGrandchild = typePages.Select(File.ReadAllText).Single(s => s.Contains(">ApiFixture.DocumentedGrandchild</h1>"));
+            if (!documentedChild.Contains("Base contract documentation.") ||
+                !documentedChild.Contains("Compute the result.") || !documentedChild.Contains("Input number.") ||
+                !documentedChild.Contains("Child-specific remarks.") || !documentedChild.Contains("Child amount.") ||
+                !documentedChild.Contains("Numeric amount.") || !documentedChild.Contains("Execute contract.") ||
+                !documentedChild.Contains("Local description.") || !documentedChild.Contains("Documentation inherited from") ||
+                !documentedChild.Contains("Inherited documentation (not resolved)") ||
+                !documentedChild.Contains("Ancestor API declarations") || !documentedChild.Contains("BaseOnly()") ||
+                documentedChild.Contains("Internal implementation detail.") ||
+                !documentedGrandchild.Contains("Compute the result.") || !documentedGrandchild.Contains("Child-specific remarks."))
+                throw new Exception("Inherited documentation or ancestor references are incorrect.");
             File.AppendAllText(Path.Combine(splitProject, "lizarddocs.yml"),
                 "  - API index: api.md\napi_navigation:\n  - api.pages.json\n");
             var splitBuild = SiteBuilder.Build(splitProject);
