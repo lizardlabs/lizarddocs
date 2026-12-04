@@ -30,7 +30,8 @@ public static class DotNetApiReference
         if (File.Exists(outputPath) && File.ReadLines(outputPath).FirstOrDefault() != Marker)
             throw new InvalidDataException("Refusing to overwrite a hand-written API page: " + outputPath);
 
-        using var input = XmlReader.Create(xmlPath, new XmlReaderSettings
+        using var xmlStream = File.OpenRead(xmlPath);
+        using var input = XmlReader.Create(xmlStream, new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 32 * 1024 * 1024
         });
@@ -79,19 +80,22 @@ public static class DotNetApiReference
                     id += "~" + signature.ReturnType;
                 var parameters = method.GetParameters().Select(md.GetParameter)
                     .Where(p => p.SequenceNumber > 0).ToDictionary(p => (int)p.SequenceNumber);
+                var typeParameters = type.GetGenericParameters().Select(g => md.GetString(md.GetGenericParameter(g).Name)).ToArray();
+                var methodParameters = method.GetGenericParameters().Select(g => md.GetString(md.GetGenericParameter(g).Name)).ToArray();
+                string Display(string value) => DisplayType(value, typeParameters, methodParameters);
                 var args = signature.ParameterTypes.Select((parameterType, i) =>
                 {
-                    if (!parameters.TryGetValue(i + 1, out var p)) return parameterType + " arg" + (i + 1);
+                    if (!parameters.TryGetValue(i + 1, out var p)) return Display(parameterType) + " arg" + (i + 1);
                     var modifier = parameterType.EndsWith('@') ? ((p.Attributes & ParameterAttributes.Out) != 0 ? "out " :
                         (p.Attributes & ParameterAttributes.In) != 0 ? "in " : "ref ") : "";
-                    return modifier + parameterType.TrimEnd('@') + " " + (p.Name.IsNil ? "arg" + (i + 1) : md.GetString(p.Name))
+                    return modifier + Display(parameterType.TrimEnd('@')) + " " + (p.Name.IsNil ? "arg" + (i + 1) : md.GetString(p.Name))
                         + ((p.Attributes & ParameterAttributes.Optional) != 0 ? " [optional]" : "");
                 });
                 var generic = arity == 0 ? "" : "<" + string.Join(", ", method.GetGenericParameters()
                     .Select(g => md.GetString(md.GetGenericParameter(g).Name))) + ">";
                 var displayName = name == ".ctor" ? md.GetString(type.Name).Split('`')[0] : name;
                 var display = "public " + ((method.Attributes & MethodAttributes.Static) != 0 ? "static " : "") +
-                    (name == ".ctor" ? "" : signature.ReturnType + " ") + displayName + generic + "(" + string.Join(", ", args) + ")";
+                    (name == ".ctor" ? "" : Display(signature.ReturnType) + " ") + displayName + generic + "(" + string.Join(", ", args) + ")";
                 members.Add(new(id, displayName, display, comments.GetValueOrDefault(id)));
             }
             if (members.Count > 0) types.Add(new(typeId, fullName, comments.GetValueOrDefault(typeId), members));
@@ -102,7 +106,7 @@ public static class DotNetApiReference
         var output = new StringBuilder(Marker + "\n\n");
         output.Append("<h1>").Append(E(assembly)).Append(" public API</h1>\n\n");
         output.Append("<p>Public declared methods and constructors. ").Append(total).Append(" entries; ")
-            .Append(missing).Append(" without an explicit summary. Signatures use CLR metadata notation.</p>\n\n");
+            .Append(missing).Append(" without an explicit summary. Signatures are derived from CLR metadata; nullable annotations and exact defaults are not reconstructed.</p>\n\n");
         foreach (var type in types.OrderBy(t => t.Name, StringComparer.Ordinal))
         {
             output.Append("<h2 id=\"").Append(Anchor(type.Id)).Append("\">").Append(E(type.Name)).Append("</h2>\n\n");
@@ -122,6 +126,28 @@ public static class DotNetApiReference
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
         return new($"Generated {total} public methods and constructors in {types.Count} types; {missing} without an explicit summary. {outputPath}", []);
+    }
+
+    private static string DisplayType(string type, string[] typeParameters, string[] methodParameters)
+    {
+        type = Regex.Replace(type, @"(``?)(\d+)", match =>
+        {
+            var parameters = match.Groups[1].Length == 2 ? methodParameters : typeParameters;
+            var index = int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            return index < parameters.Length ? parameters[index] : match.Value;
+        });
+        var aliases = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["System.Void"] = "void", ["System.Boolean"] = "bool", ["System.Byte"] = "byte",
+            ["System.SByte"] = "sbyte", ["System.Int16"] = "short", ["System.UInt16"] = "ushort",
+            ["System.Int32"] = "int", ["System.UInt32"] = "uint", ["System.Int64"] = "long",
+            ["System.UInt64"] = "ulong", ["System.Single"] = "float", ["System.Double"] = "double",
+            ["System.Decimal"] = "decimal", ["System.Char"] = "char", ["System.String"] = "string",
+            ["System.Object"] = "object"
+        };
+        type = Regex.Replace(type, @"(?<![\w.])System\.[A-Za-z0-9]+(?![\w.])",
+            match => aliases.GetValueOrDefault(match.Value, match.Value));
+        return type.Replace('{', '<').Replace('}', '>').Replace(",", ", ");
     }
 
     private static bool Visible(MetadataReader reader, TypeDefinitionHandle handle)

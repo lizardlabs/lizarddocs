@@ -47,6 +47,16 @@ internal static class ApiReferenceTests
                 throw new Exception("API reference did not match metadata and XML.");
             var markdown = new MarkdownPage(text);
             if (markdown.Errors.Count != 0 || !markdown.Html.Contains("<h3 id=")) throw new Exception("Invalid generated Markdown.");
+            var siteProject = Path.Combine(dir, "site-project");
+            SiteInitializer.Create(siteProject, "API fixture");
+            File.Copy(page, Path.Combine(siteProject, "docs/reference.md"));
+            File.AppendAllText(Path.Combine(siteProject, "lizarddocs.yml"), "  - API reference: reference.md\n");
+            var built = SiteBuilder.Build(siteProject);
+            if (built.Errors.Count != 0) throw new Exception(string.Join("\n", built.Errors));
+            var site = Path.Combine(siteProject, "site");
+            if (!File.Exists(Path.Combine(site, "reference.html")) ||
+                !File.ReadAllText(Path.Combine(site, "search/search_index.json")).Contains("Load by number."))
+                throw new Exception("API reference missing from site or search.");
             DotNetApiReference.Generate(assembly.Location, xml, page);
             if (File.ReadAllText(page) != text) throw new Exception("API output is not deterministic.");
             File.WriteAllText(page, "# Hand-written");
