@@ -244,3 +244,9 @@ th { border-bottom: 2px solid var(--site-border); }
 @media (max-width: 1000px) { .cs-comparison-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .site-header-inner { height: 64px; gap: 12px; } .site-layout, .site-layout.has-toc { grid-template-columns: minmax(0, 1fr); gap: 24px; } .site-sidebar { border: 0; padding-right: 0; } .site-brand { font-size: 22px; } .site-start-grid > a { padding: 12px 3px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Optional per-page sharing: quiet text controls, using the active theme palette. */
+.page-share { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .6rem; margin:2rem 0 0; padding:.75rem 0; border-top:1px solid var(--site-border); font-size:.8rem; line-height:1.5; color:var(--site-muted); }
+.page-share-label { margin-inline-end:.25rem; font-weight:500; }
+.page-share a { display:inline-flex; align-items:center; min-height:32px; padding:.15rem .35rem; color:var(--site-text); text-decoration:none; background:transparent; white-space:nowrap; }
+.page-share a:hover, .page-share a:focus-visible { color:var(--site-accent); text-decoration:underline; }

@@ -22,10 +22,16 @@ internal static class SiteMetadata
     internal static string PageUrl(string siteUrl, string source) => new Uri(new Uri(siteUrl),
         string.Join('/', SitePaths.Route(source).Split('/').Select(Uri.EscapeDataString))).AbsoluteUri;
 
+    internal static string PageTitle(SiteConfiguration config, string? source, string title)
+    {
+        var seoTitle = config.Seo.For(source).Title;
+        return seoTitle.Length > 0 ? seoTitle : title == config.Title ? title + " documentation" : title + " — " + config.Title;
+    }
+
     internal static string Head(SiteConfiguration config, string? source, string title, IDocument document)
     {
         string E(string value) => WebUtility.HtmlEncode(value);
-        var pageTitle = title == config.Title ? title + " documentation" : title + " — " + config.Title;
+        var pageTitle = PageTitle(config, source, title);
         // Only introductory prose belongs in a search snippet, never an example or a generated menu.
         var introduction = document.QuerySelectorAll("body > p").FirstOrDefault(paragraph =>
             paragraph.TextContent.Trim().Length >= 60)?.TextContent;
@@ -37,7 +43,6 @@ internal static class SiteMetadata
         }
         var seo = config.Seo;
         var page = seo.For(source);
-        if (page.Title.Length > 0) pageTitle = page.Title;
         if (page.Description.Length > 0) description = page.Description;
         var head = new StringBuilder($"<title>{E(pageTitle)}</title><meta name=\"description\" content=\"{E(description)}\">");
         head.Append($"<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"{E(config.Title)}\"><meta property=\"og:title\" content=\"{E(pageTitle)}\"><meta property=\"og:description\" content=\"{E(description)}\">");

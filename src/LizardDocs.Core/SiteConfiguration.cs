@@ -32,6 +32,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
     public IReadOnlyList<HomeCard> HomeCards { get; init; } = [];
     public IReadOnlyList<NavigationItem> LegalPages { get; init; } = [];
     public SeoOptions Seo { get; init; } = new();
+    public SocialShareOptions SocialShare { get; init; } = new();
     public string SourcePath(string root)
     {
         var source = Data.Resolve(Path.Combine(Data.Resolve(root), SourceDirectory));
@@ -158,7 +159,7 @@ public sealed record SiteConfiguration(string Title, string Description, string 
             SidebarNote = Scalar("sidebar_note", ""), Logo = logo, ThemeColor = color, RepositoryLabel = Scalar("repository_label", "Repository"),
             Language = Scalar("language", "en"), HomeCards = cards, LegacyMarker = legacyMarker, LegacyGenerator = legacyGenerator,
             ExternalLinksNewTab = Boolean("external_links_new_tab", false), ShowSourceLink = Boolean("show_source_link", true),
-            ThemeSwitcher = Boolean("theme_switcher", true), Favicon = favicon, GoogleAnalyticsId = analytics, CookieConsent = consent, LegalPages = legal, Seo = seo
+            ThemeSwitcher = Boolean("theme_switcher", true), Favicon = favicon, GoogleAnalyticsId = analytics, CookieConsent = consent, LegalPages = legal, Seo = seo, SocialShare = SiteSharing.Parse(mapping)
         };
     }
     private static NavigationItem[] ParseNavigation(YamlNode node)
