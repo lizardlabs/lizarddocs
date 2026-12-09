@@ -132,7 +132,7 @@ try
             foreach (var addition in new[] { "logo: javascript:alert(1)", "repo_url: https://name:password@example.org/", "site_url: https://example.org/?q=x", "legacy_marker: ../owned.json\nlegacy_generator: Other" }) {
                 File.WriteAllText(path, original + "\n" + addition + "\n"); Reject(() => SiteConfiguration.Load(project));
             }
-            File.WriteAllText(path, original.Replace("#0f766e", "red;display:none")); Reject(() => SiteConfiguration.Load(project));
+            File.WriteAllText(path, original + "\ntheme_color: 'red;display:none'\n"); Reject(() => SiteConfiguration.Load(project));
             File.WriteAllText(path, original.Replace("docs_dir: docs", "docs_dir: ../other")); Reject(() => SiteConfiguration.Load(project));
         } finally { File.WriteAllText(path, original); }
     });

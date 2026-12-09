@@ -1,4 +1,5 @@
 using FluentFTP;
+using System.Security.Cryptography;
 
 namespace LizardDocs;
 
@@ -8,6 +9,8 @@ internal interface IDeploymentTransport : IDisposable
     Task Upload(string local, string remote, CancellationToken token);
     Task Replace(string temporary, string destination, CancellationToken token);
     Task DeleteTemporary(string path, CancellationToken token);
+    Task<string?> FileDigest(string path, CancellationToken token);
+    Task DeletePublished(string path, CancellationToken token);
 }
 
 internal sealed class FtpDeploymentTransport : IDeploymentTransport
@@ -36,5 +39,12 @@ internal sealed class FtpDeploymentTransport : IDeploymentTransport
         if (!await client.MoveFile(temporary, destination, FtpRemoteExists.Overwrite, token)) throw new IOException("FTP file replacement did not complete");
     }
     public Task DeleteTemporary(string path, CancellationToken token) => client.DeleteFile(path, token);
+    public async Task<string?> FileDigest(string path, CancellationToken token)
+    {
+        if (!await client.FileExists(path, token)) return null;
+        await using var stream = await client.OpenRead(path, token: token);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream, token));
+    }
+    public Task DeletePublished(string path, CancellationToken token) => client.DeleteFile(path, token);
     public void Dispose() => client.Dispose();
 }

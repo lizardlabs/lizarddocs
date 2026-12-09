@@ -132,7 +132,7 @@ internal static class PresentationTests
                 if (Path.GetFileName(file) == "404.html") { Assert(links.Length == 0); continue; }
                 Assert(links.Length == 6);
                 var canonical = page.QuerySelector("link[rel='canonical']")!.GetAttribute("href")!;
-                var title = page.Title;
+                var title = page.Title ?? throw new InvalidDataException("Published page has no title");
                 var expected = Uri.EscapeDataString(canonical);
                 string Href(int index) => links[index].GetAttribute("href")!;
                 Assert(Href(0) == "https://x.com/intent/tweet?text=" + Uri.EscapeDataString(title) + "&url=" + expected + "&hashtags=DirectSharp%2Cdotnet");
