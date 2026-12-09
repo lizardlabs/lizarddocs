@@ -24,7 +24,7 @@ internal static class DeploymentTests
             File.WriteAllText(path, "host_env: FTP_HOST\nremote_path_env: FTP_PATH\nprotocol: ftp\nport: 2121\n");
             settings = DeploymentConfiguration.Load(project, null, name => name == "FTP_HOST" ? "localhost" : "/docs/");
             Assert(!settings.UseTls && settings.Port == 2121 && settings.RemotePath == "/docs");
-            foreach (var value in new[] { "protocol: sftp", "password: do-not-print-this", "username: user", "port: 0", "port: 65536", "username_env: bad-name", "password_env: ''", "protocol: [ftp]" }) Reject(config + value + "\n");
+            foreach (var value in new[] { "protocol: sftp", "password: do-not-print-this", "username: user", "port: 0", "port: 65536", "username_env: bad-name", "password_env: ''", "protocol: [ftp]", "missing_pages: prune", "page_replacements: [old.html]", "page_replacements: {../custom.html: index.html}" }) Reject(config + value + "\n");
             foreach (var remote in new[] { "relative", "/docs/../other", "/docs/./other", "/docs//other", "/docs\\other" }) Reject("host: localhost\nremote_path: " + remote + "\n");
             foreach (var host in new[] { "ftp://localhost", "user:secret@localhost", "localhost:21", "localhost/path" }) Reject("host: " + host + "\nremote_path: /docs\n");
             Reject(config + "host_env: FTP_HOST\n"); Reject("host_env: MISSING\nremote_path: /docs\n");
@@ -83,6 +83,59 @@ internal static class DeploymentTests
                 Assert(output.ToString().Contains("Dry run") && !output.ToString().Contains("private-test-password"));
             } finally { Console.SetOut(stdout); Console.SetError(stderr); }
         });
+        test("a first publish in delete mode does not claim or remove existing remote HTML", () => {
+            var transport = new RecordingTransport();
+            transport.Files["/other-site/old.html"] = "not recorded"u8.ToArray();
+            try
+            {
+                File.WriteAllText(path, "host: ftp.example.org\nremote_path: /other-site\nmissing_pages: delete\n");
+                var result = Deploy(transport);
+                Assert(result.Errors.Count == 0 && transport.Deleted.Count == 0);
+                Assert(transport.Files["/other-site/old.html"].SequenceEqual("not recorded"u8.ToArray()));
+            }
+            finally { File.WriteAllText(path, config); }
+        });
+        test("removal policies track published routes and leave hand-written remote content alone", () => {
+            var navigation = Path.Combine(project, "lizarddocs.yml");
+            var original = File.ReadAllText(navigation);
+            var index = Path.Combine(project, "docs/index.md");
+            var originalIndex = File.ReadAllText(index);
+            var guide = "/public_html/docs/guide/getting-started.html";
+            var transport = new RecordingTransport();
+            try {
+                File.WriteAllText(path, config);
+                Assert(Deploy(transport).Errors.Count == 0);
+                var initial = transport.Files[guide];
+                transport.Files["/public_html/docs/custom.html"] = "custom"u8.ToArray();
+                File.WriteAllText(navigation, string.Join('\n', original.Split('\n')
+                    .Where(line => !line.Contains("guide/getting-started.md"))));
+                File.WriteAllText(Path.Combine(project, "docs/index.md"), "# Home");
+                Assert(Deploy(transport).Errors.Count == 0 && transport.Files[guide].SequenceEqual(initial));
+                File.WriteAllText(path, config + "missing_pages: retire\npage_replacements:\n  guide/getting-started.html: index.html\n");
+                var preview = Deploy(new RecordingTransport(), true, _ => throw new Exception("Credentials read"));
+                Assert(preview.Errors.Count == 0 && preview.Summary.Contains("Retire: guide/getting-started.html"));
+                Assert(transport.Files[guide].SequenceEqual(initial));
+                var retired = Deploy(transport);
+                Assert(retired.Errors.Count == 0 && retired.Summary.Contains("Retired 1"), retired.Summary);
+                var notice = System.Text.Encoding.UTF8.GetString(transport.Files[guide]);
+                Assert(notice.Contains("noindex") && notice.Contains("../index.html") && notice.Contains("replacement page"));
+                Assert(!File.ReadAllText(Path.Combine(project, "site/search/search_index.js")).Contains("guide/getting-started.html"));
+                transport.Files[guide] = "hand-written replacement"u8.ToArray();
+                File.WriteAllText(path, config + "missing_pages: delete\n");
+                var protectedPage = Deploy(transport);
+                Assert(protectedPage.Errors.Count == 0 && protectedPage.Summary.Contains("left 1 modified"));
+                Assert(transport.Files[guide].SequenceEqual("hand-written replacement"u8.ToArray()));
+                transport.Files[guide] = System.Text.Encoding.UTF8.GetBytes(notice);
+                Assert(Deploy(transport).Errors.Count == 0 && !transport.Files.ContainsKey(guide));
+                Assert(transport.Files["/public_html/docs/custom.html"].SequenceEqual("custom"u8.ToArray()));
+                Assert(!Deploy(new RecordingTransport(), true).Summary.Contains("Delete: guide/getting-started.html"));
+            }
+            finally {
+                File.WriteAllText(path, config);
+                File.WriteAllText(navigation, original);
+                File.WriteAllText(index, originalIndex);
+            }
+        });
         FtpIntegrationTests.Run(project, path, test);
     }
 
@@ -103,6 +156,11 @@ internal static class DeploymentTests
             Files[destination] = Files[temporary]; Files.Remove(temporary); Published.Add(destination); return Task.CompletedTask;
         }
         public Task DeleteTemporary(string path, CancellationToken token) { Deleted.Add(path); Files.Remove(path); return Task.CompletedTask; }
+        public Task<string?> FileDigest(string path, CancellationToken token) =>
+            Task.FromResult(Files.TryGetValue(path, out var content) ? PublishedPages.Hash(content) : null);
+        public Task DeletePublished(string path, CancellationToken token) {
+            Deleted.Add(path); Files.Remove(path); return Task.CompletedTask;
+        }
         public void Dispose() { Disposed = true; }
     }
 }

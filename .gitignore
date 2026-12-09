@@ -6,3 +6,4 @@
 .vs/
 .idea/
 **/lizarddocs.deploy.yml
+**/.lizarddocs-deploy/

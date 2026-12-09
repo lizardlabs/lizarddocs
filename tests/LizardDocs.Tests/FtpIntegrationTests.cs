@@ -12,8 +12,8 @@ internal static class FtpIntegrationTests
     public static void Run(string project, string configuration, Action<string, Action> test)
     {
         void Assert(bool value, string message = "Assertion failed") { if (!value) throw new Exception(message); }
-        CheckResult Deploy(LoopbackFtpServer server, bool tls, bool trustTestCertificate = false, string password = "test-password") {
-            File.WriteAllText(configuration, $"host: 127.0.0.1\nport: {server.Port}\nprotocol: {(tls ? "ftps" : "ftp")}\nremote_path: /docs\n");
+        CheckResult Deploy(LoopbackFtpServer server, bool tls, bool trustTestCertificate = false, string password = "test-password", string missingPages = "keep") {
+            File.WriteAllText(configuration, $"host: 127.0.0.1\nport: {server.Port}\nprotocol: {(tls ? "ftps" : "ftp")}\nremote_path: /docs\nmissing_pages: {missingPages}\n");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             return SiteDeployment.ExecuteAsync(project, null, null, null, false, null,
                 name => name.EndsWith("USERNAME", StringComparison.Ordinal) ? "test-user" : password,
@@ -53,6 +53,29 @@ internal static class FtpIntegrationTests
                 Assert(server.LoginAttempts == 0 && server.Files.Count == 0);
             }
         });
+        test("real FTP retires and deletes an owned page and preserves unowned HTML", () => {
+            using var server = new LoopbackFtpServer(false);
+            var navigation = Path.Combine(project, "lizarddocs.yml");
+            var index = Path.Combine(project, "docs/index.md");
+            var oldNavigation = File.ReadAllText(navigation);
+            var oldIndex = File.ReadAllText(index);
+            try {
+                Assert(Deploy(server, false).Errors.Count == 0);
+                server.Files["/docs/custom.html"] = Encoding.UTF8.GetBytes("custom");
+                File.WriteAllText(navigation, string.Join('\n', oldNavigation.Split('\n')
+                    .Where(line => !line.Contains("guide/getting-started.md"))));
+                File.WriteAllText(index, "# Home");
+                var retired = Deploy(server, false, missingPages: "retire");
+                Assert(retired.Errors.Count == 0, string.Join(' ', retired.Errors) + " Commands: " + string.Join(' ', server.Commands));
+                Assert(Encoding.UTF8.GetString(server.Files["/docs/guide/getting-started.html"]).Contains("Page no longer available"));
+                var deleted = Deploy(server, false, missingPages: "delete");
+                Assert(deleted.Errors.Count == 0 && !server.Files.ContainsKey("/docs/guide/getting-started.html"));
+                Assert(Encoding.UTF8.GetString(server.Files["/docs/custom.html"]) == "custom");
+            } finally {
+                File.WriteAllText(navigation, oldNavigation);
+                File.WriteAllText(index, oldIndex);
+            }
+        });
         test("real FTP authentication rejection returns failure without exposing the password", () => {
             using var server = new LoopbackFtpServer(false); var result = Deploy(server, false, password: "rejected-private-password");
             Assert(result.Errors.Count == 1 && !string.Join(' ', result.Errors).Contains("rejected-private-password"));
@@ -86,16 +109,30 @@ internal sealed class LoopbackFtpServer : IDisposable
         listener.Start(); service = Serve();
     }
 
+    private readonly HashSet<string> directories = new(StringComparer.Ordinal) { "/" };
+
     private async Task Serve()
+    {
+        try
+        {
+            while (!shutdown.IsCancellationRequested)
+            {
+                using var connection = await listener.AcceptTcpClientAsync(shutdown.Token);
+                await ServeClient(connection);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (SocketException) when (shutdown.IsCancellationRequested) { }
+    }
+
+    private async Task ServeClient(TcpClient connection)
     {
         TcpListener? passive = null;
         try {
-            using var connection = await listener.AcceptTcpClientAsync(shutdown.Token);
             Stream control = connection.GetStream();
             StreamReader Reader() => new(control, Encoding.UTF8, false, 1024, leaveOpen: true);
             StreamWriter Writer() => new(control, new UTF8Encoding(false), 1024, leaveOpen: true) { NewLine = "\r\n", AutoFlush = true };
             var reader = Reader(); var writer = Writer();
-            var directories = new HashSet<string>(StringComparer.Ordinal) { "/" };
             var current = "/"; string? rename = null; bool protectedData = false;
             string PathOf(string value) => (value.StartsWith('/') ? value : current.TrimEnd('/') + "/" + value).TrimEnd('/') is { Length: > 0 } path ? path : "/";
             await writer.WriteLineAsync("220 Loopback test FTP");
@@ -137,6 +174,21 @@ internal sealed class LoopbackFtpServer : IDisposable
                                 stream = encrypted; EncryptedTransfers++;
                             }
                             using var content = new MemoryStream(); await stream.CopyToAsync(content, shutdown.Token); Files[PathOf(argument)] = content.ToArray();
+                            await stream.DisposeAsync();
+                        }
+                        passive.Stop(); passive = null; await writer.WriteLineAsync("226 Transfer complete"); break;
+                    case "RETR":
+                        if (!Files.TryGetValue(PathOf(argument), out var payload)) { await writer.WriteLineAsync("550 File missing"); break; }
+                        if (passive is null) { await writer.WriteLineAsync("425 No data connection"); break; }
+                        await writer.WriteLineAsync("150 Opening data connection");
+                        using (var data = await passive.AcceptTcpClientAsync(shutdown.Token)) {
+                            Stream stream = data.GetStream();
+                            if (protectedData) {
+                                var encrypted = new SslStream(stream);
+                                await encrypted.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = Certificate }, shutdown.Token);
+                                stream = encrypted; EncryptedTransfers++;
+                            }
+                            await stream.WriteAsync(payload, shutdown.Token);
                             await stream.DisposeAsync();
                         }
                         passive.Stop(); passive = null; await writer.WriteLineAsync("226 Transfer complete"); break;
