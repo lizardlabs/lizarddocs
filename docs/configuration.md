@@ -179,3 +179,15 @@ Run `lizarddocs dotnet-api MyLibrary.dll MyLibrary.xml docs/api.md --split` befo
 Generated type pages group public members into constructors, methods, properties/indexers, events and fields/constants. XML `P:`, `E:` and `F:` references resolve to the same stable member anchors as method references. Property/event accessor methods are not duplicated in the method list.
 
 API visibility is selected when generating the Markdown reference (`--visibility public|protected|all`); it defaults to `public`. Keep EntityWright and other public library sites on `public`. See [commands](commands.md).
+
+## Social sharing (optional)
+
+```yaml
+site_url: https://docs.example.org/
+social_share:
+  enabled: true
+  networks: [x, linkedin, facebook, reddit, bluesky]
+  hashtags: [DirectSharp, dotnet]
+```
+
+Disabled by default. When enabled and the effective `site_url` is set, each published page (except the generated 404 page) gets a restrained text-link sharing row below its article. The canonical URL and page title (including SEO title overrides) are encoded at build time, so local preview addresses and tracking parameters are never shared. The supported networks are `x`, `linkedin`, `facebook`, `reddit`, `bluesky`, and `hackernews`; the first five are the default. Choose any subset in your preferred order. Omit `hashtags` for none; an optional leading `#` is accepted in quoted values. X and Bluesky prefill hashtags; Reddit and Hacker News prefill the title, and LinkedIn/Facebook receive the URL and use its existing social metadata. Users review and submit their own posts. No external SDKs, images, scripts, analytics, cookies, or share counters are added. Links open in a separate tab with `noopener noreferrer`; the selected service receives the URL only when the visitor follows the link (subject to browser/network behavior). Missing `site_url` hides the row rather than sharing local file or preview URLs. `--site-url` can provide the canonical base at build time. Sharing is independent of `seo.indexable`; opt in only for content approved for public distribution. Link-based share endpoints are controlled by each network and may change.

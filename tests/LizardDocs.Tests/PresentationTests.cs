@@ -106,6 +106,57 @@ internal static class PresentationTests
                 catch (InvalidDataException) { }
             }
         });
+        test("social sharing is opt-in, canonical, configurable and has no remote assets", () => {
+            var shareProject = Path.Combine(temporary, "social-sharing");
+            SiteInitializer.Create(shareProject, "DirectSharp & Docs");
+            var shareConfig = Path.Combine(shareProject, "lizarddocs.yml");
+            var initial = File.ReadAllText(shareConfig);
+            var site = Path.Combine(shareProject, "site");
+            var parser = new HtmlParser();
+            string Home() => File.ReadAllText(Path.Combine(site, "index.html"));
+            var publicUrl = "\nsite_url: https://example.org/manual/\n";
+            var settings = "\nsocial_share:\n  enabled: true\n  networks: [x, linkedin, facebook, reddit, bluesky, hackernews]\n  hashtags: ['#DirectSharp', dotnet, directsharp]\n";
+            File.WriteAllText(shareConfig, initial + publicUrl);
+            Assert(SiteBuilder.Build(shareProject).Errors.Count == 0);
+            Assert(parser.ParseDocument(Home()).QuerySelector(".page-share") is null);
+            File.WriteAllText(shareConfig, initial + settings);
+            Assert(SiteBuilder.Build(shareProject).Errors.Count == 0);
+            Assert(parser.ParseDocument(Home()).QuerySelector(".page-share") is null);
+            File.WriteAllText(shareConfig, initial + publicUrl + settings + "\ntemplate: cobalt\nseo:\n  pages:\n    guide/getting-started.md:\n      title: 'Start & learn #1'\n");
+            var result = SiteBuilder.Build(shareProject);
+            Assert(result.Errors.Count == 0, string.Join('\n', result.Errors));
+            foreach (var file in Directory.GetFiles(site, "*.html", SearchOption.AllDirectories))
+            {
+                var page = parser.ParseDocument(File.ReadAllText(file));
+                var links = page.QuerySelectorAll(".page-share a");
+                if (Path.GetFileName(file) == "404.html") { Assert(links.Length == 0); continue; }
+                Assert(links.Length == 6);
+                var canonical = page.QuerySelector("link[rel='canonical']")!.GetAttribute("href")!;
+                var title = page.Title;
+                var expected = Uri.EscapeDataString(canonical);
+                string Href(int index) => links[index].GetAttribute("href")!;
+                Assert(Href(0) == "https://x.com/intent/tweet?text=" + Uri.EscapeDataString(title) + "&url=" + expected + "&hashtags=DirectSharp%2Cdotnet");
+                Assert(Href(1) == "https://www.linkedin.com/sharing/share-offsite/?url=" + expected);
+                Assert(Href(2) == "https://www.facebook.com/sharer/sharer.php?u=" + expected);
+                Assert(Href(3) == "https://www.reddit.com/submit?url=" + expected + "&title=" + Uri.EscapeDataString(title));
+                Assert(Uri.UnescapeDataString(Href(4)).Contains(canonical + "\n\n#DirectSharp #dotnet", StringComparison.Ordinal));
+                Assert(Href(5).StartsWith("https://news.ycombinator.com/submitlink?u=" + expected, StringComparison.Ordinal));
+                Assert(links.All(a => a.GetAttribute("target") == "_blank" && a.GetAttribute("rel") == "noopener noreferrer"));
+                Assert(page.QuerySelectorAll("script[src], link[rel='stylesheet'], iframe[src], img[src]").All(e =>
+                    !Uri.TryCreate(e.GetAttribute("src") ?? e.GetAttribute("href"), UriKind.Absolute, out _)));
+            }
+            File.WriteAllText(shareConfig, initial + publicUrl + "\nsocial_share:\n  enabled: true\n  networks: [reddit, x]\n");
+            Assert(SiteBuilder.Build(shareProject).Errors.Count == 0);
+            var subset = parser.ParseDocument(Home()).QuerySelectorAll(".page-share a");
+            Assert(subset.Length == 2 && subset[0].TextContent == "Reddit" && subset[1].TextContent == "X");
+            Assert(!subset[1].GetAttribute("href")!.Contains("hashtags="));
+            foreach (var invalid in new[] { "enabled: perhaps", "networks: [x, x]", "networks: [unknown]", "hashtags: ['bad tag']", "unexpected: true" })
+            {
+                File.WriteAllText(shareConfig, initial + "\nsocial_share:\n  " + invalid + "\n");
+                try { SiteConfiguration.Load(shareProject); throw new Exception("Accepted invalid sharing configuration."); }
+                catch (InvalidDataException) { }
+            }
+        });
         test("external navigation and Markdown footer are independently configurable on every page", () => {
             File.WriteAllText(config, baseline + "\nsite_url: https://example.org/manual/\nexternal_links_new_tab: true\nshow_source_link: false\nrepo_url: https://github.com/example/docs\nedit_uri: edit/main/docs/\nfooter_links:\n  - Company: https://company.test/\n");
             File.AppendAllText(Path.Combine(project, "docs/index.md"), "\n[External](https://other.test/docs)\n[Same site](https://example.org/manual/guide/getting-started.html)\n[Protocol relative](//other.test/docs)\n[Email](mailto:hello@example.org)\n<a href='https://other.test/raw' rel='nofollow'>Raw link</a>\n");

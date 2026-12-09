@@ -85,6 +85,7 @@ internal static class SiteLayout
             document.Body!.InsertBefore(cards, document.Body.Children.FirstOrDefault(child => child.LocalName == "h2"));
         }
         output.Append($"<article{(home ? " class=\"site-home\"" : "")}>{document.Body!.InnerHtml}</article>");
+        output.Append(SiteSharing.Render(config, source, title));
         pages = config.DocumentationPages.ToArray();
         var index = Array.FindIndex(pages, page => page.Source == source);
         output.Append("<nav class=\"chapter-links\" aria-label=\"Adjacent pages\">");
