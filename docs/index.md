@@ -4,6 +4,8 @@
 
 Turn project documentation into a static website with navigation, on-page contents, ranked search and readable code examples. Choose a different name, logo, colour and footer for each project.
 
+**Ideal users:** Anyone who writes documentation in Markdown and wants to turn it into a searchable website they can host anywhere or share offline.
+
 Created by [Lizard Labs Software](https://lizard-labs.com/).
 See LizardDocs in use: [DirectSharp documentation](https://direct-sharp.lizard-labs.com/), a site generated from Markdown.
 
