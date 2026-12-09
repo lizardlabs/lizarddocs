@@ -65,7 +65,7 @@ internal static class FtpIntegrationTests
                 File.WriteAllText(navigation, string.Join('\n', oldNavigation.Split('\n')
                     .Where(line => !line.Contains("guide/getting-started.md"))));
                 File.WriteAllText(index, "# Home");
-                var retired = Deploy(server, false, missingPages: "retire");
+                var retired = Deploy(server, false, missingPages: "archive_stub");
                 Assert(retired.Errors.Count == 0, string.Join(' ', retired.Errors) + " Commands: " + string.Join(' ', server.Commands));
                 Assert(Encoding.UTF8.GetString(server.Files["/docs/guide/getting-started.html"]).Contains("Page no longer available"));
                 var deleted = Deploy(server, false, missingPages: "delete");

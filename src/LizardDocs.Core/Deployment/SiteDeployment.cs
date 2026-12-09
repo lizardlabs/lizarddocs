@@ -46,13 +46,13 @@ public static class SiteDeployment
         var missing = history.Pages.Keys.Where(path => !occupied.Contains(path) &&
             !path.Equals("index.html", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToArray();
         var desired = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        if (settings.MissingPages == MissingPagePolicy.Retire)
+        if (settings.MissingPages == MissingPagePolicy.ArchiveStub)
             foreach (var page in missing)
             {
                 settings.PageReplacements.TryGetValue(page, out var replacement);
                 if (replacement is not null && !current.Contains(replacement))
                     throw new InvalidDataException("Replacement is not a currently published page: " + replacement);
-                desired.Add(page, PublishedPages.Retired(page, replacement));
+                desired.Add(page, PublishedPages.ArchiveStub(page, replacement));
             }
         var changes = missing.Where(page => !desired.TryGetValue(page, out var notice) ||
             PublishedPages.Hash(notice) != history.Pages[page]).ToArray();
@@ -62,13 +62,14 @@ public static class SiteDeployment
             var actions = generatedFiles.Select(file => current.Contains(file.Relative)
                 ? (history.Pages.ContainsKey(file.Relative) ? "Update: " : "Add: ") + file.Relative
                 : "Upload: " + file.Relative);
-            var names = changes.Select(page => settings.MissingPages + ": " + page);
+            var policyLabel = settings.MissingPages == MissingPagePolicy.ArchiveStub ? "Archive stub" : settings.MissingPages.ToString();
+            var names = changes.Select(page => policyLabel + ": " + page);
             return new($"Dry run: {generatedFiles.Length} generated files ready for {(settings.UseTls ? "FTPS" : "FTP")} deployment. No connection made; credentials not read.\n" +
                 string.Join('\n', actions.Concat(names)) + "\nMissing-page actions require matching remote files.", []);
         }
 
         var uploaded = 0;
-        var retired = 0;
+        var archived = 0;
         var deleted = 0;
         var protectedPages = 0;
         var dirty = false;
@@ -144,7 +145,7 @@ public static class SiteDeployment
                             history.Pages[page] = PublishedPages.Hash(desired[page]);
                         }
                         finally { File.Delete(local); }
-                        retired++;
+                        archived++;
                     }
                     dirty = true;
                 }
@@ -160,6 +161,6 @@ public static class SiteDeployment
             try { if (dirty) history.Save(); } catch { /* Report deployment failure below. */ }
             return new("Deployment failed.", [$"FTP/FTPS deployment failed after {uploaded} of {generatedFiles.Length} uploads. Check connection, destination permissions and local deployment state. Completed changes may already be live."]);
         }
-        return new($"Deployed {uploaded} validated files using {(settings.UseTls ? "FTPS" : "FTP")}. Retired {retired}; deleted {deleted}; left {protectedPages} modified remote pages untouched.", []);
+        return new($"Deployed {uploaded} validated files using {(settings.UseTls ? "FTPS" : "FTP")}. Archived {archived}; deleted {deleted}; left {protectedPages} modified remote pages untouched.", []);
     }
 }

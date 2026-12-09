@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace LizardDocs;
 
-public enum MissingPagePolicy { Keep, Retire, Delete }
+public enum MissingPagePolicy { Keep, ArchiveStub, Delete }
 
 internal sealed class PublishedPages
 {
@@ -54,7 +54,7 @@ internal sealed class PublishedPages
         catch (InvalidDataException) { return false; }
     }
 
-    internal static byte[] Retired(string path, string? replacement)
+    internal static byte[] ArchiveStub(string path, string? replacement)
     {
         var home = WebUtility.HtmlEncode(SitePaths.RelativeUrl(path, "index.html"));
         var moved = replacement is null ? "" :

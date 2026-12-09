@@ -111,12 +111,12 @@ internal static class DeploymentTests
                     .Where(line => !line.Contains("guide/getting-started.md"))));
                 File.WriteAllText(Path.Combine(project, "docs/index.md"), "# Home");
                 Assert(Deploy(transport).Errors.Count == 0 && transport.Files[guide].SequenceEqual(initial));
-                File.WriteAllText(path, config + "missing_pages: retire\npage_replacements:\n  guide/getting-started.html: index.html\n");
+                File.WriteAllText(path, config + "missing_pages: archive_stub\npage_replacements:\n  guide/getting-started.html: index.html\n");
                 var preview = Deploy(new RecordingTransport(), true, _ => throw new Exception("Credentials read"));
-                Assert(preview.Errors.Count == 0 && preview.Summary.Contains("Retire: guide/getting-started.html"));
+                Assert(preview.Errors.Count == 0 && preview.Summary.Contains("Archive stub: guide/getting-started.html"));
                 Assert(transport.Files[guide].SequenceEqual(initial));
                 var retired = Deploy(transport);
-                Assert(retired.Errors.Count == 0 && retired.Summary.Contains("Retired 1"), retired.Summary);
+                Assert(retired.Errors.Count == 0 && retired.Summary.Contains("Archived 1"), retired.Summary);
                 var notice = System.Text.Encoding.UTF8.GetString(transport.Files[guide]);
                 Assert(notice.Contains("noindex") && notice.Contains("../index.html") && notice.Contains("replacement page"));
                 Assert(!File.ReadAllText(Path.Combine(project, "site/search/search_index.js")).Contains("guide/getting-started.html"));

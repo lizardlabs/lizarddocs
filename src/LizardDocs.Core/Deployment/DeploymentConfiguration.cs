@@ -50,8 +50,8 @@ public sealed record DeploymentConfiguration(string Host, int Port, string Remot
             throw new InvalidDataException("Deployment remote_path must be an absolute FTP directory without traversal or control characters");
         remote = remote.TrimEnd('/'); if (remote.Length == 0) remote = "/";
         var policy = Field("missing_pages", "keep") switch {
-            "keep" => MissingPagePolicy.Keep, "retire" => MissingPagePolicy.Retire, "delete" => MissingPagePolicy.Delete,
-            _ => throw new InvalidDataException("missing_pages must be keep, retire or delete")
+            "keep" => MissingPagePolicy.Keep, "archive_stub" or "retire" => MissingPagePolicy.ArchiveStub, "delete" => MissingPagePolicy.Delete,
+            _ => throw new InvalidDataException("missing_pages must be keep, archive_stub or delete")
         };
         var replacements = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (mapping.Children.TryGetValue(new YamlScalarNode("page_replacements"), out var replacementNode))
