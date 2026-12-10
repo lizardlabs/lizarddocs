@@ -2,6 +2,14 @@
 
 LizardDocs uses the .NET SDK to build and package your documentation. The generated site is ordinary HTML, CSS and JavaScript.
 
+## Who this guide is for
+
+Follow this guide if you can run a .NET CLI build and want to turn project
+Markdown into a small searchable documentation site. A useful first test is to
+package a landing page and one guide, open the generated site locally, then
+check that search and navigation take you to the right page. See
+[Hosting and ZIP files](../hosting.md) when you are ready to share it.
+
 ## Build from source
 
 ```sh

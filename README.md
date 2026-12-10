@@ -10,6 +10,19 @@ CDN or server-side .NET process is needed to host the output.
 Created by [Lizard Labs Software](https://lizard-labs.com/).
 See a generated site: [DirectSharp documentation](https://direct-sharp.lizard-labs.com/).
 
+## Who LizardDocs is for
+
+LizardDocs works best for developers and maintainers who keep guides, reference
+pages or examples in Markdown alongside a project and need to publish them on
+ordinary static hosting. It is a practical fit for a small software team
+shipping versioned manuals, a maintainer documenting an open-source tool, or a
+technical writer who wants a searchable handoff that can also be opened offline.
+
+You build with .NET; your readers just need a browser. If you need a built-in
+visual editor, account permissions or a live publishing workflow, use a
+documentation platform with those features. For a Markdown-to-site workflow,
+start with the [getting-started guide](docs/guide/getting-started.md).
+
 ## A small site
 
 Create a documentation project with the CLI:
